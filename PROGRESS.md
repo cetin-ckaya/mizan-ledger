@@ -1,10 +1,19 @@
 # İlerleme Kaydı
 
+## Gün 7 — 2026-11-27 (Faz 1, Hafta 2)
+**Yapıldı:** `main`'den yeniden `feature/ledger-schema` açıldı. Paket yapısı: `account`, `ledger`, `transfer`, `common` + her birinde `package-info.java` (İngilizce Javadoc, mimari kurallar dahil). Tasarım kararı: bankanın kendi hesapları için `account_type = 'INTERNAL'`; `customer_id` INTERNAL'da NULL, diğerlerinde zorunlu. `V3__create_account.sql`: `account_seq` + `account` tablosu, isimli out-of-line kısıtlar (`pk_account`, `uk_account_iban`, `ck_account_currency/type/status/customer`). Bütün kısıtlar SQLcl'de bilerek ihlal edildi, her biri kendi adıyla `ORA-02290` / `ORA-00001` verdi; `INTERNAL` + NULL kabul edildi; `ROLLBACK` ile tablo boş bırakıldı. CLAUDE.md veri modeli buna göre güncellendi.
+**Commit:** `docs: switch to weekly pull request workflow`, `chore: add package structure`, `feat: add account table with constraints`
+**Takıldığı yer:** Önerilen video ("designing a ledger database schema") bulunamadı → PLAN.md'de "SQL constraints tutorial" ile değiştirildi. İlk `package-info` class olarak `packageInfo.java` adıyla yazıldı. V3'ün ilk halinde: küçük `v` dosya adı, `CHAR2`, `customer_id` kolonu yok, `PRIMARY KEY` kolonsuz (Gün 5'teki hatanın tekrarı), check'te `account_type` yerine `status` (mantık hatası), IBAN 24. Kullanıcı yapısal hataları düzeltti; kalanları (sequence, customer_id, iban 34, version default, isimler, parantez) kullanıcının isteğiyle asistan yaptı ve satır satır açıkladı. SQLcl'de: `ORA-00947` (değer sayısı eksik), tırnak içinde Enter, kopyalanan görünmez karakter → `ORA-00911`, Docker kapalıyken `ORA-12541`.
+**Oracle kontrol listesi:** A2 ✔ (FK henüz yok; Gün 9'da LEDGER_LINE → JOURNAL_ENTRY ile tamamlanacak)
+**Sıradaki:** Gün 8 — JOURNAL_ENTRY migration'ı ve referans numarası sequence'ı. **[Oracle A3]**
+**Not:** `account_seq` INCREMENT BY 1 → Gün 10'da entity'de `allocationSize = 1` olmalı. Kasa (INTERNAL) hesabı ileride bir migration ile seed edilecek, elle değil. SQLcl `EXIT` commit eder (EXITCOMMIT); kullanıcıya anlatıldı. `mizan` ve `system` şifresi aynı olabilir; kullanıcı ayırmayı düşünmeli.
+
 ## Gün 6 — 2026-11-20 (Faz 1, Hafta 2)
 **Yapıldı:** `feature/ledger-schema` branch'i açıldı (artık `main`'e doğrudan commit yok). Çift kayıt kâğıt üzerinde: nakit yatırma (Kasa D / Ali C), havale (Ali D / Ayşe C), ters kayıt (Ali C / Ayşe D, `reverses_entry` → 2). Aktif/pasif hesap ve D/C yönü, `balance = SUM(C) - SUM(D)` (müşteri hesabı). `docs/double-entry.md` yazıldı.
 **Commit:** `docs: add double-entry bookkeeping examples`
 **Takıldığı yer:** 2. ve 3. işlemin yönlerini kullanıcı doğru buldu. Bakiye hesabı (C − D) ve "bakiye kolonu neden yok" sorusunu çözemedi, açıklandı. Kullanıcı "toplam sıfır" ve "silme yerine ters kayıt" sorularını kendi cümleleriyle cevapladı (Türkçe); dosyanın İngilizce metnini kullanıcının isteğiyle asistan yazdı.
 **Oracle kontrol listesi:** —
+**PR:** Kullanıcı isteğiyle hafta ortasında PR #1 açıldı ve merge commit ile `main`'e alındı (ilk PR deneyimi: What/Why/How to verify, Files changed, merge commit, branch silme). Sonrasında **haftalık branch / haftalık PR** düzenine dönüldü; PLAN.md Bölüm 2 ve CLAUDE.md güncellendi. Gün 7'de `main`'den yeniden `feature/ledger-schema` açılacak, PR Gün 12'de.
 **Sıradaki:** Gün 7 — [V] designing a ledger database schema; paket yapısı (account / ledger / transfer / common), ACCOUNT migration'ı (constraint, check constraint elle). **[Oracle A2]**
 **Not:** Kasa (bankanın nakit hesabı) da bir ACCOUNT kaydı olacak; ilk para girişi için karşı hesap gerekiyor. Gün 7'de ACCOUNT tasarımında bunu hatırlat (müşteri hesabı mı, iç hesap mı ayrımı). "Ayşe parayı harcadıysa ters kayıt eksiye düşürür" kenar durumu Gün 70'e not edildi. Kullanıcı İngilizce metin yazmakta zorlanıyor; belgelerde Türkçe cevap + çeviri yöntemi işe yaradı.
 
