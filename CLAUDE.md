@@ -89,6 +89,8 @@ Dosya yoksa ilk gün oluştur. Her gün sonunda en üste yeni kayıt ekle:
 - `main` her zaman çalışır durumdadır. Doğrudan `main`'e commit atılmaz (ilk gün hariç).
 - Her hafta veya her özellik için bir branch: `feature/ledger-schema`, `feature/transfer`, `feature/idempotency`, `perf/index`, `docs/readme` gibi.
 - Branch bitince pull request açılır, PR açıklamasına ne yapıldığı ve nasıl test edildiği yazılır, sonra `main`'e merge edilir. Kullanıcı tek başına çalışsa da bu akış bankalardaki çalışma şeklidir ve mülakatta sorulur.
+- **Haftalık branch, haftalık PR** (kullanıcının kararı, Gün 6). PR haftanın değerlendirme gününde açılır; hafta içinde ara PR önerme.
+- Merge yöntemi **Create a merge commit** (squash değil; günlük commit'ler katkı grafiğinde kendi tarihleriyle görünsün). Merge sonrası branch GitHub'da ve yerelde silinir; sonraki iş `main`'in güncel halinden yeni branch'le başlar.
 
 **Commit mesajı formatı: Conventional Commits, İngilizce.**
 
@@ -272,12 +274,12 @@ Kafka partition key = hesap kimliği (aynı hesabın olayları sıralı işlenir
 ```
 account_id      NUMBER        PK, sequence
 iban            VARCHAR2(34)  UNIQUE NOT NULL
-customer_id     NUMBER        NOT NULL
+customer_id     NUMBER                   -- INTERNAL hesapta NULL, diğerlerinde zorunlu (ck_account_customer)
 currency        CHAR(3)       NOT NULL   -- TRY, USD, EUR
-account_type    VARCHAR2(20)  NOT NULL   -- VADESIZ, VADELI
+account_type    VARCHAR2(20)  NOT NULL   -- VADESIZ, VADELI, INTERNAL (bankanın kendi hesapları, ör. Kasa)
 status          VARCHAR2(20)  NOT NULL   -- ACTIVE, BLOCKED, CLOSED
-opened_at       TIMESTAMP     NOT NULL
-version         NUMBER        -- iyimser kilitleme için
+opened_at       TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT SYSTIMESTAMP
+version         NUMBER        NOT NULL DEFAULT 0   -- iyimser kilitleme için
 ```
 
 ### JOURNAL_ENTRY: işlem başlığı
