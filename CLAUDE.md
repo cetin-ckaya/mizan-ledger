@@ -285,15 +285,15 @@ version         NUMBER        NOT NULL DEFAULT 0   -- iyimser kilitleme için
 ### JOURNAL_ENTRY: işlem başlığı
 
 ```
-entry_id         NUMBER         PK, sequence
-reference_no     VARCHAR2(40)   UNIQUE NOT NULL
-transfer_type    VARCHAR2(10)   NOT NULL  -- HAVALE, EFT, FAST
+entry_id         NUMBER         PK, journal_entry_seq
+reference_no     VARCHAR2(40)   UNIQUE NOT NULL  -- 'MZN' || YYYYMMDD || LPAD(reference_no_seq, 9, '0')
+transfer_type    VARCHAR2(10)   NOT NULL  -- NAKIT, HAVALE, EFT, FAST
 description      VARCHAR2(200)
-booking_date     DATE           NOT NULL
+booking_date     DATE           NOT NULL  -- TRUNC(SYSDATE)
 value_date       DATE           NOT NULL  -- valör
 idempotency_key  VARCHAR2(64)   UNIQUE
-reverses_entry   NUMBER         FK -> journal_entry
-created_at       TIMESTAMP      NOT NULL
+reverses_entry   NUMBER         FK -> journal_entry, UNIQUE (en fazla bir kez iptal), <> entry_id
+created_at       TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT SYSTIMESTAMP
 ```
 
 ### LEDGER_LINE: borç/alacak satırları
