@@ -299,13 +299,16 @@ created_at       TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT SYSTIMESTAMP
 ### LEDGER_LINE: borç/alacak satırları
 
 ```
-line_id      NUMBER         PK, sequence
+line_id      NUMBER         PK, ledger_line_seq
 entry_id     NUMBER         FK -> journal_entry, NOT NULL
-account_id   NUMBER         NOT NULL
+account_id   NUMBER         FK -> account, NOT NULL  -- Faz 2'de servisler ayrılınca FK kaldırılacak (bilinçli karar, Gün 9)
 direction    CHAR(1)        NOT NULL  -- D / C
-amount       NUMBER(19,4)   NOT NULL CHECK (amount > 0)
-currency     CHAR(3)        NOT NULL
-created_at   TIMESTAMP      NOT NULL
+amount       NUMBER(19,4)   NOT NULL CHECK (amount > 0)  -- Oracle 4 basamaktan fazlasını sessizce yuvarlar; Java'da setScale(4) zorunlu
+currency     CHAR(3)        NOT NULL  -- TRY, USD, EUR
+created_at   TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT SYSTIMESTAMP  -- konteyner UTC
+
+-- "Satır toplamı sıfır" kuralı çok satırlı olduğu için check constraint ile yazılamaz:
+-- servis (Gün 14) + test (Gün 27, 30) + mutabakat (Gün 62-64) ile korunur.
 
 -- Faz 1, Hafta 8: index (account_id, created_at)
 -- Faz 1, Hafta 9: aylık range partition (created_at)

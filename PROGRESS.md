@@ -1,5 +1,13 @@
 # İlerleme Kaydı
 
+## Gün 9 — 2026-11-29 (Faz 1, Hafta 2)
+**Yapıldı:** `V5__create_ledger_line.sql`: `ledger_line_seq` + `ledger_line` (`amount NUMBER(19,4)`, FK → journal_entry ve account, check: direction D/C, amount > 0, currency). Karar: `account_id` FK şimdi konuldu, Faz 2'de bilinçli olarak kaldırılacak. Testler: `123.45678` → `123.4568` (sessiz yuvarlama), `0.00001` → `0.0000` → `CK_LEDGER_LINE_AMOUNT`, `10^16` → `ORA-01438`. Dengesiz bir işlem (D 30 / C 10) Oracle tarafından kabul edildi → "satır toplamı sıfır" kuralının check constraint ile yazılamayacağı görüldü; `SUM(CASE direction ...)` sorgusu net = 20 ile hatayı yakaladı. CLAUDE.md veri modeli güncellendi.
+**Commit:** `feat: add ledger line table with money precision`
+**Takıldığı yer:** V5 ilk çalıştırmada `DEFAULT` eksikti (`ORA-03099`); `CREATE SEQUENCE` başarılı olup `CREATE TABLE` başarısız olduğu için yarım değişiklik kaldı, düzeltilmiş dosya temizlik yapılmadan çalıştırılınca `ORA-00955`. Kullanıcı sequence'ı drop edip geçmişi temizleyerek kendisi çözdü. INSERT'lerde yine kolon listesi unutuldu (`ORA-00947`, `ORA-01747`), FK için var olmayan ID'ye `NEXTVAL` verildi, `CURRVAL` anlatıldı. Video ve jshell deneyi yapılıp yapılmadığı teyit edilmedi.
+**Oracle kontrol listesi:** A4 ✔ (A1–A5 tamam)
+**Sıradaki:** Gün 10 — Entity'ler (`BigDecimal`) ve repository'ler. `@SequenceGenerator(allocationSize = 1)` (sequence'lar INCREMENT BY 1), `BigDecimal.setScale(4, RoundingMode...)`, `TIMESTAMP WITH TIME ZONE` ↔ `OffsetDateTime`/`Instant`.
+**Not:** Kullanıcı "doğru geldi" dediğinde sonucu değil veriyi sorgulamayı öğrenmeli (net = 20'yi doğru sandı). Kolon listesiz INSERT üç gündür tekrar ediyor. Konteyner UTC; Gün 22–23 tarih aralığı sorgularında saat dilimini hatırlat.
+
 ## Gün 8 — 2026-11-28 (Faz 1, Hafta 2)
 **Yapıldı:** Tasarım kararları: `transfer_type`'a `NAKIT` eklendi (nakit yatırma / hesaplara ilk para girişi); "bir işlem en fazla bir kez iptal edilir" kuralı veritabanında `UNIQUE(reverses_entry)` ile (kullanıcının kararı). `V4__create_journal_entry.sql`: `journal_entry_seq`, `reference_no_seq`, `journal_entry` tablosu; self-referencing FK (`fk_journal_entry_reverses`), `uk_journal_entry_reverses`, `ck_journal_entry_self_reverse`, unique `reference_no` ve `idempotency_key`. Referans numarası SQL ile üretildi: `'MZN' || TO_CHAR(SYSDATE,'YYYYMMDD') || LPAD(reference_no_seq.NEXTVAL, 9, '0')`. Kısıtlar test edildi (ORA-02291 FK, ORA-00001 ikinci iptal, ORA-02290 tip). CLAUDE.md veri modeli güncellendi.
 **Commit:** `feat: add journal entry table and reference number sequence`
