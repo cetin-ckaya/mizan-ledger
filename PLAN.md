@@ -35,14 +35,22 @@ git commit -m "feat: add transfer endpoint with single transaction"
 git push
 ```
 
-**Branch akışı:**
+**Branch akışı (haftalık branch, haftalık PR):**
 
 ```bash
 git checkout main && git pull
 git checkout -b feature/transfer      # haftanın / özelliğin branch'i
-# ... günlük commit'ler ...
-# haftanın son günü: GitHub'da PR aç → açıklamayı yaz → merge et
+git push -u origin feature/transfer   # ilk push'ta -u
+# ... günlük commit'ler, her gün git push ...
+# haftanın son günü: GitHub'da PR aç → açıklamayı yaz → merge et → branch'i sil
+git checkout main && git pull
+git branch -d feature/transfer
 ```
+
+- PR haftanın son gününde (değerlendirme günü), haftanın işi bitince açılır. Hafta içinde ara PR açılmaz.
+- PR açıklaması: **What / Why / How to verify**.
+- Merge yöntemi: **Create a merge commit**. Squash kullanılmaz; haftanın commit'leri kendi tarihleriyle katkı grafiğine girsin.
+- Merge sonrası branch GitHub'da ve yerelde silinir. Hafta yarıda kesilip merge edildiyse, kalan işler için `main`'den aynı adla yeni branch açılır.
 
 **Mesaj formatı:** `feat:` · `fix:` · `test:` · `perf:` · `refactor:` · `docs:` · `chore:` · `ci:` — İngilizce, küçük harf, emir kipi.
 
@@ -86,7 +94,7 @@ git checkout -b feature/transfer      # haftanın / özelliğin branch'i
 | Gün | Görev | Bitti kriteri |
 |---|---|---|
 | **Gün 6** | **[V]** `"double entry bookkeeping explained"` + `"double entry accounting for software engineers"`. Kâğıt üzerinde 3 örnek işlemin borç/alacak satırlarını yaz. | Kavramı kendi cümlelerinle anlatabiliyorsun |
-| **Gün 7** | **[V]** `"designing a ledger database schema"`. Paket yapısını kur (account / ledger / transfer / common). ACCOUNT migration'ı: constraint, check constraint elle. | **[Oracle A2]** |
+| **Gün 7** | **[V]** `"SQL constraints tutorial primary key unique check"` (okuma, isteğe bağlı: Modern Treasury "Accounting for Developers"). Paket yapısını kur (account / ledger / transfer / common). ACCOUNT migration'ı: constraint, check constraint elle. | **[Oracle A2]** |
 | **Gün 8** | JOURNAL_ENTRY migration'ı ve sequence. | **[Oracle A3]** |
 | **Gün 9** | **[V]** `"BigDecimal vs double in Java money"`. LEDGER_LINE migration'ı: `NUMBER(19,4)`, FK, `CHECK (amount > 0)`. | **[Oracle A4]** |
 | **Gün 10** | Entity'ler (`BigDecimal`) ve repository'ler. | Kaydedilip okunabiliyor |
