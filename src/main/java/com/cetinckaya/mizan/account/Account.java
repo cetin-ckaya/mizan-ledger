@@ -2,6 +2,7 @@ package com.cetinckaya.mizan.account;
 
 import com.cetinckaya.mizan.common.Currency;
 import jakarta.persistence.*;
+import org.hibernate.annotations.Generated;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
@@ -39,6 +40,7 @@ public class Account {
     @Column(name = "status")
     private AccountStatus status;
 
+    @Generated
     @Column(name = "opened_at",
             insertable = false,
             updatable = false)
