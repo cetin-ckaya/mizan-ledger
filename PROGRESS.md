@@ -1,5 +1,21 @@
 # İlerleme Kaydı
 
+## Gün 13 — 2026-12-01 (Faz 1, Hafta 3)
+**Yapıldı:** `feature/transfer` branch'i açıldı. `transfer.TransferRequest` (record; `@NotBlank`/`@Size(max = 34)` IBAN'lar, `amount` `@NotNull @Positive @Digits(integer = 15, fraction = 4)` = `NUMBER(19,4)`, `transferType`, opsiyonel `description` ≤ 200 ve `idempotencyKey` ≤ 64) ve `TransferResponse`. `ledger.LedgerService` iskeleti (iki repository, constructor injection). `transfer.TransferService` iskeleti: sadece `AccountService` + `LedgerService` alır (repository değil, paket kuralı), `@Transactional transfer()` gövdesi adım yorumları + `UnsupportedOperationException("Gün 14")`. `@Transactional` soruları (rollback kuralları, proxy/self-invocation, propagation `REQUIRED`) konuşuldu.
+**Commit:** `feat: add transfer dtos and service skeletons`
+**Takıldığı yer:** Branch açılmadan `main`'de çalışıldı, commit'ten önce fark edildi. `TransferService` gövdesinde metot çağrısına atama (`transferRequest.sourceIban() =`) denendi; record'un immutable olduğu ve gövdenin bugün yazılmayacağı anlatıldı. Video soruları kullanıcının isteğiyle asistan tarafından cevaplandı; videonun izlenip izlenmediği teyit edilmedi.
+**Oracle kontrol listesi:** —
+**Sıradaki:** Gün 14 — Transfer servisi: JOURNAL_ENTRY + iki LEDGER_LINE tek transaction'da. `AccountService`'e IBAN ile bulma, `LedgerService`'e kayıt metodu, referans numarası (`'MZN' || YYYYMMDD || LPAD(seq, 9, '0')`), bitti kriteri "ya iki satır birlikte yazılıyor ya hiç" (testle).
+**Not:** Gün başında `git status` ilk satırına bakma alışkanlığı vurgulandı. `TransferType.NAKIT` IBAN'lar arası transfer değil; `POST /transfers`'ta reddedilmeli mi, Gün 14–15'te karar ver.
+
+## Gün 12 — 2026-12-01 (Faz 1, Hafta 2 değerlendirme)
+**Yapıldı:** Swagger hata denemeleri: boş IBAN → 400, INTERNAL + customerId → 500, aynı IBAN → 500 (ORA-00001); beklendiği gibi. Hafta 2 değerlendirmesi. PR #2 "Ledger schema, entities and create account endpoint" (What / Why / How to verify / Known limitations; açıklamayı kullanıcının isteğiyle asistan yazdı, bölüm bölüm açıkladı) → merge commit ile `main`'e alındı, branch GitHub'da ve yerelde silindi.
+**Commit:** `Merge pull request #2 from cetin-ckaya/feature/ledger-schema` (bu kayıt `main`'e doğrudan commit atılmadığı için `feature/transfer`'in ilk commit'ine girecek)
+**Hafta 2 değerlendirmesi:** Plandaki her şey bitti; Gün 10'dan devreden madde Gün 11'de kapandı. Kullanıcıyı en çok service/controller metotlarını yazmak zorladı ("yavaş yavaş anlıyorum"). İş miktarı kullanıcıya göre "tam ayarında". Tekrar eden hatalar: kolon listesiz INSERT, IntelliJ'in yanlış otomatik import/tamamlaması (3 kez).
+**Oracle kontrol listesi:** Hafta sonu durumu A1–A5 ✔ (A bölümü tamam).
+**Sıradaki:** Gün 13 — Hafta 3 (Transfer, `feature/transfer`): [V] "Spring @Transactional explained", transfer servisinin iskeleti ve DTO'ları.
+**Not:** Opsiyonel `restart: unless-stopped` (compose) yapılmadı; `feature/transfer`'de önerilebilir. Service/controller zorlandığı konu; transfer servisinde aynı kalıp tekrar edecek, iskeleti adım adım ver. MULAKAT.md'ye "PR açıklaması" ve "Hafta 2'yi anlat" eklendi; kullanıcıya sesli okuması önerildi.
+
 ## Gün 11 — 2026-12-01 (Faz 1, Hafta 2)
 **Yapıldı:** Devreden madde: `JournalEntry` ve `LedgerLine` entity'leri + repository'ler. `LedgerLine.entry` `@ManyToOne(fetch = LAZY, optional = false)`, `accountId` `Long` (paket sınırı), constructor'da tutar > 0 ve en fazla 4 ondalık kontrolü. `LedgerRepositoryTest`: iki hesap, bir journal entry, D/C 250 satırları, `flush/clear`, `findByEntryId` (derived query) ile geri okuma, `compareTo` ile D = C = 250; log'da INSERT'ler ve `where entry_id=?` doğrulandı. B maddesi: springdoc-openapi 3.0.0, `CreateAccountRequest`/`AccountResponse` (record), `AccountService` (constructor injection, INTERNAL ↔ customerId kuralı, `ACTIVE`, `saveAndFlush`), `AccountController` (`POST /accounts`, `@Valid @RequestBody`, 201). `Account.openedAt`'e `@Generated`; Swagger'dan hesap açıldı, `openedAt` dolu döndü.
 **Commit:** `feat: add journal entry and ledger line entities`, `test: add ledger repository test for balanced lines`, `chore: add springdoc openapi dependency`, `feat: add create account endpoint`
