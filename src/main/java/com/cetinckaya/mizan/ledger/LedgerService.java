@@ -1,6 +1,11 @@
 package com.cetinckaya.mizan.ledger;
 
+import com.cetinckaya.mizan.common.Currency;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
 
 @Service
 public class LedgerService {
@@ -13,5 +18,52 @@ public class LedgerService {
         this.ledgerLineRepository = ledgerLineRepository;
     }
 
+    @Transactional
+    public PostedEntry postTransfer(Long sourceAccountId, Long targetAccountId, BigDecimal amount, Currency currency,
+                                    TransferType transferType, String description, String idempotencyKey){
 
+        String refNo = journalEntryRepository.nextReferenceNo();
+
+        LocalDate bookingDate = LocalDate.now();
+        LocalDate valueDate = bookingDate;
+
+        JournalEntry journalEntry = new JournalEntry(
+                refNo,
+                transferType,
+                description,
+                bookingDate,
+                valueDate,
+                idempotencyKey,
+                null
+        );
+
+        JournalEntry savedEntry = journalEntryRepository.save(journalEntry);
+
+        LedgerLine sourceLine = new LedgerLine(
+                savedEntry,
+                sourceAccountId,
+                Direction.D,
+                amount,
+                currency
+        );
+
+        LedgerLine targetLine = new LedgerLine(
+                savedEntry,
+                targetAccountId,
+                Direction.C,
+                amount,
+                currency
+        );
+
+         ledgerLineRepository.save(sourceLine);
+         ledgerLineRepository.save(targetLine);
+
+        return new PostedEntry(
+          savedEntry.getId(),
+          refNo,
+          bookingDate,
+          valueDate
+        );
+
+    }
 }
