@@ -1,5 +1,13 @@
 # İlerleme Kaydı
 
+## Gün 16 — 2026-12-03 (Faz 1, Hafta 3, tampon)
+**Yapıldı:** Sarkan iş yoktu; tampon pekiştirmeye ayrıldı. Kullanıcı `POST /transfers` akışını kendi cümleleriyle anlattı; iskelet doğruydu. Eksikler tamamlandı: controller + `@Valid` (400, servise girmez), kural sırasının sebebi (DB'siz kontroller önce), `journal_entry` + iki `ledger_line`, 201. Transaction sınırı ve rollback (`@Transactional`, `REQUIRED`) yeniden anlatıldı. Birleştirilmiş anlatım MULAKAT.md'ye eklendi.
+**Commit:** `docs: update progress for day 16`
+**Takıldığı yer:** 5. durak (transaction nerede başlar/biter, hata olursa ne olur) anlaşılmamıştı; Gün 14 testine bağlanarak açıklandı. Anlatımda `journal_entry` unutuldu, JSON yerine "kullanıcı TransferRequest dosyasını dolduruyor" dendi.
+**Oracle kontrol listesi:** —
+**Sıradaki:** Gün 17 — `@ControllerAdvice` ile merkezi hata yönetimi: iş kuralı hataları 400, hesap bulunamadı 404, aynı IBAN ile hesap 409; anlamlı hata gövdesi.
+**Not:** Kullanıcı compose'a `restart: unless-stopped` eklemeyi istemedi (bilinçli karar); her gün `docker compose up -d`. Transaction kavramı Gün 17–18'de (yetersiz bakiye reddi) tekrar pekiştirilmeli. Kullanıcıya anlatımı metne bakmadan sesli tekrar etmesi önerildi.
+
 ## Gün 15 — 2026-12-02 (Faz 1, Hafta 3)
 **Yapıldı:** `TransferController` (`POST /transfers`, `@Valid @RequestBody`, 201) — `AccountController` kalıbıyla, takılmadan yazıldı. Swagger'dan gerçek transfer: entry 84, `MZN20261202000000062`, hesap 89 D / hesap 90 C 250 TRY; SQLcl'de journal_entry, iki ledger_line ve `net = 0` doğrulandı. Validasyon denemeleri (kullanıcı beyanı: hepsi beklendiği gibi): `amount` 0 → 400, `100.12345` → 400 (`@Digits`, Oracle'ın sessiz yuvarlamasına ulaşmadan), `150.75` → 201, `transferType` yok → 400; aynı IBAN, NAKIT, olmayan IBAN → 500 (servis mesajları konsolda). Paket yapısı ve journal_entry/ledger_line ayrımı (fiş başlığı/satırları, yevmiye/büyük defter/mizan) kavramsal olarak konuşuldu; kullanıcı kontrol sorularını doğru cevapladı.
 **Commit:** `feat: add transfer endpoint`
