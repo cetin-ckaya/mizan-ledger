@@ -1,5 +1,13 @@
 # İlerleme Kaydı
 
+## Gün 15 — 2026-12-02 (Faz 1, Hafta 3)
+**Yapıldı:** `TransferController` (`POST /transfers`, `@Valid @RequestBody`, 201) — `AccountController` kalıbıyla, takılmadan yazıldı. Swagger'dan gerçek transfer: entry 84, `MZN20261202000000062`, hesap 89 D / hesap 90 C 250 TRY; SQLcl'de journal_entry, iki ledger_line ve `net = 0` doğrulandı. Validasyon denemeleri (kullanıcı beyanı: hepsi beklendiği gibi): `amount` 0 → 400, `100.12345` → 400 (`@Digits`, Oracle'ın sessiz yuvarlamasına ulaşmadan), `150.75` → 201, `transferType` yok → 400; aynı IBAN, NAKIT, olmayan IBAN → 500 (servis mesajları konsolda). Paket yapısı ve journal_entry/ledger_line ayrımı (fiş başlığı/satırları, yevmiye/büyük defter/mizan) kavramsal olarak konuşuldu; kullanıcı kontrol sorularını doğru cevapladı.
+**Commit:** `feat: add transfer endpoint`
+**Takıldığı yer:** Kod tarafında yok. Kullanıcı Gün 15 öncesi "yazıyorum ama mantığını oturtamıyorum" dedi → banka benzetmesiyle (form / gişe memuru / defter / dekont / kapı) katmanlar anlatıldı. SQL sorgularını kullanıcının isteğiyle asistan verdi.
+**Oracle kontrol listesi:** —
+**Sıradaki:** Gün 16 — Tampon. Sarkan iş yok; önerilen: compose'a `restart: unless-stopped`, akışı kendi cümleleriyle anlatma pratiği veya Gün 17'ye (`@ControllerAdvice`) hazırlık.
+**Not:** Swagger'da 201 "Undocumented", sadece 200 listeleniyor (springdoc `ResponseEntity.status`'u görmez) → Aşama P'de `@ApiResponse`. `created_at` UTC (20:18 GMT = 23:18 TR). 150.75'in SQLcl'deki görünümü ayrıca yapıştırılmadı. 500 dönen iş kuralı hataları Gün 17'de 400/404/409'a çevrilecek.
+
 ## Gün 14 — 2026-12-02 (Faz 1, Hafta 3)
 **Yapıldı:** `AccountRepository.findByIban` (Optional) + `AccountService.getByIban` (`orElseThrow`, `readOnly`), ortak `toResponse`. İlk native SQL: `JournalEntryRepository.nextReferenceNo()` (`'MZN' || TO_CHAR(SYSDATE,'YYYYMMDD') || LPAD(reference_no_seq.NEXTVAL,9,'0') FROM DUAL`). `LedgerService.postTransfer` → `PostedEntry` record (entry + kaynak D / hedef C, aynı tutar ve para birimi). `TransferService.transfer`: önce DB'siz kurallar (aynı IBAN, NAKIT reddi), sonra hesap durumu ve para birimi; mesajlı exception'lar; `TransferResponse`. Testler: `TransferServiceTest` (mutlu yol: 2 satır, D = C = 300, `MZN` formatı; log doğrulandı) ve `LedgerServiceTest` (`@Transactional`'sız; var olmayan hedef hesap → entry ve D satırı Oracle'a gitti, C satırı `ORA-02291` → rollback, `count()` önce/sonra aynı, `DataIntegrityViolationException`). **Gün 14 bitti kriteri ("ya iki satır birlikte ya hiç") testle kanıtlandı.**
 **Commit:** `feat: add account lookup by iban`, `feat: post transfer as journal entry with two ledger lines`, `test: verify transfer posting and atomicity`
