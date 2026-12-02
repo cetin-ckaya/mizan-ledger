@@ -1,5 +1,13 @@
 # İlerleme Kaydı
 
+## Gün 17 — 2026-12-03 (Faz 1, Hafta 3)
+**Yapıldı:** Merkezi hata yönetimi. `common.NotFoundException` + `account.AccountNotFoundException` (ondan türer; `getByIban` artık bunu fırlatır). `common.GlobalExceptionHandler` (`@RestControllerAdvice`, `ProblemDetail.forStatusAndDetail`): `IllegalArgumentException` → 400, `NotFoundException` → 404, `IllegalStateException` → 409, `DataIntegrityViolationException` → 409 sabit mesaj (ORA detayı sızmaz). `spring.mvc.problemdetails.enabled=true` → validasyon hataları da ProblemDetail. Swagger'da hepsi doğrulandı: aynı IBAN transfer 400, olmayan IBAN 404, bloke hesap (SQLcl `UPDATE ... BLOCKED; COMMIT`) 409 + mesaj, aynı IBAN ile hesap 409, `amount: 0` 400 ProblemDetail.
+**Commit:** `feat: add global exception handler with problem details`
+**Takıldığı yer:** `AccountNotFoundException` ilk halinde `super(iban)` (mesaj sadece IBAN). "Bloke hesap" denemesi yanlışlıkla `/accounts`'a gönderildi ve sabit 409 mesajı alındı; kod suçlanmadan önce DB durumu ve log (ORA-00001 `UK_ACCOUNT_IBAN`, ORA-03301 satır değeriyle) kanıt olarak okundu → deneme karışmış. Tasarım kararı: `common`'ın `account`'a bağımlı olmaması için `NotFoundException` üst sınıfı (kullanıcı uyguladı).
+**Oracle kontrol listesi:** —
+**Sıradaki:** Gün 18 — Bakiye: native SQL `SUM`, `GET /accounts/{id}/balance`; yetersiz bakiyede transferi reddet.
+**Not:** `TR359751258` hesabı şu an BLOCKED (test verisi). Validasyon ProblemDetail'inin `detail`'i genel ("Invalid request content."); hangi alanın hatalı olduğu gövdede yok → ileride `MethodArgumentNotValidException` için alan listesi eklenebilir. Hata handler'ı için otomatik test yok (Aşama T'de MockMvc). Mesaj yazımı tutarsız: `"Account Not Found: "`.
+
 ## Gün 16 — 2026-12-03 (Faz 1, Hafta 3, tampon)
 **Yapıldı:** Sarkan iş yoktu; tampon pekiştirmeye ayrıldı. Kullanıcı `POST /transfers` akışını kendi cümleleriyle anlattı; iskelet doğruydu. Eksikler tamamlandı: controller + `@Valid` (400, servise girmez), kural sırasının sebebi (DB'siz kontroller önce), `journal_entry` + iki `ledger_line`, 201. Transaction sınırı ve rollback (`@Transactional`, `REQUIRED`) yeniden anlatıldı. Birleştirilmiş anlatım MULAKAT.md'ye eklendi.
 **Commit:** `docs: update progress for day 16`

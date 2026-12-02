@@ -46,7 +46,7 @@ public class AccountService {
     @Transactional(readOnly = true)
     public AccountResponse getByIban(String iban) {
         Account account = accountRepository.findByIban(iban)
-                .orElseThrow(() -> new IllegalArgumentException("Account Not Found: " +iban));
+                .orElseThrow(() -> new AccountNotFoundException(iban));
 
         return toResponse(account);
     }
