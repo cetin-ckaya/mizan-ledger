@@ -66,4 +66,9 @@ public class LedgerService {
         );
 
     }
+
+    @Transactional(readOnly = true)
+    public BigDecimal getBalance(Long accountId){
+        return ledgerLineRepository.balanceOf(accountId);
+    }
 }

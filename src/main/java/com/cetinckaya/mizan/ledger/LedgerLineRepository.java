@@ -1,7 +1,10 @@
 package com.cetinckaya.mizan.ledger;
 
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
+import java.math.BigDecimal;
 import java.util.List;
 
 public interface LedgerLineRepository extends JpaRepository<LedgerLine, Long> {
@@ -17,4 +20,32 @@ public interface LedgerLineRepository extends JpaRepository<LedgerLine, Long> {
      Alan adını yanlış yazarsan uygulama açılışta hata verir (derleme değil, başlangıç anında).
      */
     List<LedgerLine> findByEntryId(Long entryId);
+
+    /*
+     Bir hesabın bakiyesi. ACCOUNT tablosunda bakiye kolonu yok; bakiye satırlardan hesaplanır.
+     Müşteri hesabı bankanın borcudur (pasif): C bakiyeyi artırır, D azaltır → bakiye = SUM(C) - SUM(D).
+
+     SQL içten dışa üç katman:
+       1) CASE direction WHEN 'C' THEN amount ELSE -amount END
+          Her satıra işaret verir: C ise +tutar, D ise -tutar.
+          (Hesap 90: C 250 → +250. Hesap 89: D 250 → -250.)
+          CASE fonksiyon değil, parantez almaz; END ile biter.
+       2) SUM( ... )
+          İşaretli tutarları toplar → net bakiye. Birden çok satırı tek sayıya indirir.
+       3) NVL( ... , 0)
+          Hiç satırı olmayan hesapta SUM 0 değil NULL döner. NVL "NULL ise 0 ver" der;
+          böylece Java'ya null BigDecimal gelmez (NullPointerException olmaz).
+
+     WHERE account_id = :accountId
+          :accountId isimli parametre. @Param("accountId") Java parametresini bu isme bağlar,
+          Hibernate onu bind variable'a (?) çevirir: değer SQL metnine gömülmez (SQL injection yok,
+          Oracle aynı planı tekrar kullanır).
+
+     nativeQuery = true: saf Oracle SQL (NVL, tablo adı ledger_line). Olmazsa Spring bunu JPQL sanar,
+     ledger_line tablosunu tanımaz ve uygulama açılışta hata verir.
+     */
+    @Query(value = "SELECT NVL(SUM(CASE direction WHEN 'C' THEN amount ELSE -amount END), 0) "
+                 + "FROM ledger_line WHERE account_id = :accountId",
+           nativeQuery = true)
+    BigDecimal balanceOf(@Param("accountId") Long accountId);
 }
