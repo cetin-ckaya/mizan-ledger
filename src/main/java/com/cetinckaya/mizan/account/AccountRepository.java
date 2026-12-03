@@ -2,6 +2,8 @@ package com.cetinckaya.mizan.account;
 
 import org.springframework.data.jpa.repository.JpaRepository;
 
-public interface AccountRepository extends JpaRepository<Account, Long> {
+import java.util.Optional;
 
+public interface AccountRepository extends JpaRepository<Account, Long> {
+    Optional<Account> findByIban(String iban);
 }

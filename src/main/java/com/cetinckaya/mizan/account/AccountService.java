@@ -30,17 +30,7 @@ public class AccountService {
 
         Account saved = accountRepository.saveAndFlush(account);
 
-        return new AccountResponse(
-                saved.getId(),
-                saved.getIban(),
-                saved.getCustomerId(),
-                saved.getCurrency(),
-                saved.getAccountType(),
-                saved.getStatus(),
-                saved.getOpenedAt()
-        );
-
-
+        return toResponse(saved);
     }
 
     private void validateCustomerRule(AccountType accountType, Long customerId) {
@@ -50,5 +40,26 @@ public class AccountService {
         if (accountType != AccountType.INTERNAL && customerId == null) {
             throw new IllegalArgumentException("INTERNAL dışındaki hesaplarda customerId zorunludur.");
         }
+    }
+
+
+    @Transactional(readOnly = true)
+    public AccountResponse getByIban(String iban) {
+        Account account = accountRepository.findByIban(iban)
+                .orElseThrow(() -> new AccountNotFoundException(iban));
+
+        return toResponse(account);
+    }
+
+    private AccountResponse toResponse(Account account) {
+        return new AccountResponse(
+                account.getId(),
+                account.getIban(),
+                account.getCustomerId(),
+                account.getCurrency(),
+                account.getAccountType(),
+                account.getStatus(),
+                account.getOpenedAt()
+        );
     }
 }
