@@ -1,13 +1,8 @@
 package com.cetinckaya.mizan.transfer;
 
-import com.cetinckaya.mizan.account.AccountService;
-import com.cetinckaya.mizan.account.AccountType;
-import com.cetinckaya.mizan.account.CreateAccountRequest;
+import com.cetinckaya.mizan.account.*;
 import com.cetinckaya.mizan.common.Currency;
-import com.cetinckaya.mizan.ledger.Direction;
-import com.cetinckaya.mizan.ledger.LedgerLine;
-import com.cetinckaya.mizan.ledger.LedgerLineRepository;
-import com.cetinckaya.mizan.ledger.TransferType;
+import com.cetinckaya.mizan.ledger.*;
 import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -34,21 +29,32 @@ public class TransferServiceTest {
 
     @Autowired
     private EntityManager entityManager;
+    @Autowired
+    private LedgerService ledgerService;
 
     @Test
     void transferWriteBalancedEntry() {
-        accountService.createAccount(new CreateAccountRequest(
+        AccountResponse account = accountService.createAccount(new CreateAccountRequest(
                 "TR45684521",
                 1L,
                 Currency.TRY,
                 AccountType.VADESIZ
         ));
 
-        accountService.createAccount(new CreateAccountRequest(
+        AccountResponse account2 = accountService.createAccount(new CreateAccountRequest(
                 "TR45684456521",
                 1L,
                 Currency.TRY,
                 AccountType.VADESIZ
+        ));
+
+        transferService.transfer(new TransferRequest(
+                "MZN-KASA-TRY",
+                "TR45684521",
+                new BigDecimal("1000"),
+                TransferType.NAKIT,
+                null,
+                null
         ));
 
         TransferResponse response = transferService.transfer(new TransferRequest(
@@ -100,6 +106,10 @@ public class TransferServiceTest {
                 creditTotal = creditTotal.add(line.getAmount());
             }
         }
+
+
+        assertEquals(0, ledgerService.getBalance(account.id()).compareTo(new BigDecimal("700")));
+
 
         /*
             ilk değer beklediğimiz değer ikinci değer çalıştırma sonucu dönen değer.
