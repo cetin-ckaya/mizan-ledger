@@ -6,11 +6,13 @@ import com.cetinckaya.mizan.account.AccountStatus;
 import com.cetinckaya.mizan.account.AccountType;
 import com.cetinckaya.mizan.ledger.LedgerService;
 import com.cetinckaya.mizan.ledger.PostedEntry;
+import com.cetinckaya.mizan.ledger.RecordedTransfer;
 import com.cetinckaya.mizan.ledger.TransferType;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.util.Optional;
 
 @Service
 public class TransferService {
@@ -37,6 +39,38 @@ public class TransferService {
 
         AccountResponse source = accountService.getByIban(transferRequest.sourceIban());
         AccountResponse target = accountService.getByIban(transferRequest.targetIban());
+
+
+        Optional<RecordedTransfer> existing = ledgerService.findByIdempotencyKey(transferRequest.idempotencyKey());
+
+        if (existing.isPresent()) {
+            RecordedTransfer recorded = existing.get();
+
+            //İçerik aynı mı?
+            boolean sameRequest =
+                    recorded.sourceAccountId().equals(source.id())
+                    && recorded.targetAccountId().equals(target.id())
+                    && recorded.amount().compareTo(transferRequest.amount()) == 0
+                    && recorded.transferType() == transferRequest.transferType();
+
+            if (!sameRequest) {
+                throw new IllegalStateException("Idempotency key reused with a different request");
+            }
+
+            return new TransferResponse(
+                    recorded.entryId(),
+                    recorded.referenceNo(),
+                    transferRequest.sourceIban(),
+                    transferRequest.targetIban(),
+                    recorded.amount(),
+                    recorded.transferType(),
+                    recorded.bookingDate(),
+                    recorded.valueDate()
+            );
+        }
+
+
+
 
 
         if (source.status() != AccountStatus.ACTIVE) {

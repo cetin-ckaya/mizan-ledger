@@ -1,5 +1,13 @@
 # İlerleme Kaydı
 
+## Gün 21 — 2026-12-06 (Faz 1, Hafta 4)
+**Yapıldı:** Idempotency uygulandı. `TransferRequest.idempotencyKey` → `@NotBlank`. `JournalEntryRepository.findByIdempotencyKey` (derived, `Optional`). `ledger.RecordedTransfer` record + `LedgerService.findByIdempotencyKey` (`readOnly`; entry + satırlardan D = kaynak, C = hedef; `Optional.empty()` / `Optional.of(...)`). `TransferService.transfer`: hesaplar bulunduktan sonra, kurallardan ÖNCE kontrol (tekrar denemede bakiye vb. kurallar yeniden uygulanmasın): kutu doluysa kaynak/hedef ID (`equals`), tutar (`compareTo`), tip karşılaştırılır; farklıysa `IllegalStateException` → 409 "Idempotency key reused with a different request", aynıysa ilk `TransferResponse` (yeni işlem yok). Testler: mevcut çağrılara UUID key; `sameIdempotencyKeyCreatesOneTransfer` (1 + 9 istek → aynı entryId, kaynak 900 / hedef 100) yeşil; `sameKeyWithDifferentRequestIsRejected` (aynı key 500 → `assertThrows`, bakiye 900/100).
+**Commit:** `feat: make transfers idempotent with client keys`
+**Takıldığı yer:** `findIdempotencyKey` (`By` eksik); `key.equals(key)` ile her isteği reddeden kontrol (silindi); iki kez `;` eksik (`return ... );`); `LedgerService` sınıf kapanış `}`'si silinmişti. Optional "kutu" kavramı oturmamıştı → kargo kutusu + dört işlem tablosu ile yeniden anlatıldı. `@NotBlank`'in servis çağrısında çalışmaması (sadece `@Valid` tetikler). IntelliJ yanlış import (4. kez): `jakarta.persistence.GenerationType.UUID`. `TransferRequest`'e 5 parametre verildi (description atlandı) → Ctrl+P önerildi. ORA-12541 (Docker kapalı). 5a düzeltmelerini ve 3. testin `assertThrows` kısmını kullanıcının isteğiyle asistan yazdı.
+**Oracle kontrol listesi:** —
+**Sıradaki:** Gün 22 — Hesap ekstresi: native SQL, JOIN **[Oracle B1]**.
+**Not:** Bütün testlerin birlikte çalıştırılması ve Swagger'da aynı key ile iki istek denemesi (ikincisi aynı entryId) commit öncesi istendi. Swagger'da artık `idempotencyKey` zorunlu (boş → 400). Servis seviyesinde key null kontrolü yok (`@Validated` veya elle kontrol ileride). Eşzamanlı aynı-key isteğinin UNIQUE → 409 davranışı testle kanıtlanmadı (Hafta 6 eşzamanlılık testleriyle).
+
 ## Gün 20 — 2026-12-05 (Faz 1, Hafta 4)
 **Yapıldı:** `feature/statement` branch'i. Idempotency kavramı (cevabı kaybolan istek → tekrar deneme → çift transfer). Kullanıcı 6 tasarım sorusunu cevapladı: 1 (journal_entry) ve 2 (ilk cevap, 201) ve 5 (zorunlu) doğru; 3 (farklı içerik) ve 4 (eşzamanlı) bilinmiyordu, 6'da "sunucu üretmeli" dedi → düzeltildi.
 **Idempotency tasarımı (Gün 21'de kodlanacak):**

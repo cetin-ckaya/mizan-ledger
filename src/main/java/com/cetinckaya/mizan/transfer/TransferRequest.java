@@ -27,6 +27,7 @@ public record TransferRequest(
         @Size(max = 200)
         String description,
 
+        @NotBlank
         @Size(max = 64)
         String idempotencyKey
 ) {
