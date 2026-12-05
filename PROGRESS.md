@@ -1,5 +1,29 @@
 # İlerleme Kaydı
 
+## Gün 20 — 2026-12-05 (Faz 1, Hafta 4)
+**Yapıldı:** `feature/statement` branch'i. Idempotency kavramı (cevabı kaybolan istek → tekrar deneme → çift transfer). Kullanıcı 6 tasarım sorusunu cevapladı: 1 (journal_entry) ve 2 (ilk cevap, 201) ve 5 (zorunlu) doğru; 3 (farklı içerik) ve 4 (eşzamanlı) bilinmiyordu, 6'da "sunucu üretmeli" dedi → düzeltildi.
+**Idempotency tasarımı (Gün 21'de kodlanacak):**
+- Saklama: `journal_entry.idempotency_key` (UNIQUE, V4'ten beri var). Transferle aynı transaction'da yazılır; ayrı tabloda olsaydı key ile transfer ayrışabilirdi.
+- Zorunlu: `TransferRequest.idempotencyKey` → `@NotBlank @Size(max = 64)`.
+- İstemci üretir (UUID), kullanıcı "Gönder"e bastığında, ilk denemeden önce; tekrar denemede aynı key. Sunucu üretseydi her isteğe farklı key verir, aynı niyeti tanıyamazdı.
+- Tekrar + aynı içerik: yeni işlem yok, ilk işlemin `TransferResponse`'u (aynı `entryId`, `referenceNo`), 201.
+- Tekrar + farklı içerik (kaynak, hedef, tutar, tip): 409 `Idempotency key reused with a different request`.
+- Eşzamanlı aynı key: iki istek de "yok" görür, ikinci INSERT UNIQUE'e takılır (ORA-00001) → rollback → mevcut handler 409; istemci tekrar denediğinde ilk cevabı alır. Garanti uygulama kontrolünden değil veritabanı kısıtından gelir.
+- Akış: `TransferService.transfer` başında `JournalEntryRepository.findByIdempotencyKey` (ledger üzerinden, servis metoduyla); varsa içerik karşılaştır ve ilk cevabı kur, yoksa normal akış. İlk cevabı kurmak için entry'nin satırlarından hesap ID'leri → IBAN gerekir (`AccountService`'e ID ile arama gerekebilir).
+**Commit:** `docs: add idempotency design`
+**Takıldığı yer:** Eşzamanlılık ve farklı içerik senaryoları ilk kez görüldü. Videonun izlenip izlenmediği teyit edilmedi.
+**Oracle kontrol listesi:** —
+**Sıradaki:** Gün 21 — Idempotency'yi uygula. Bitti: aynı key ile 10 istek = 1 işlem (testle).
+**Not:** Mevcut testler ve Swagger denemeleri `idempotencyKey: null` gönderiyor; zorunlu olunca hepsi güncellenecek (testlerde `UUID.randomUUID().toString()`).
+
+## Gün 19 — 2026-12-04 (Faz 1, Hafta 3 değerlendirme)
+**Yapıldı:** Swagger NAKIT denemeleri: Kasa → müşteri NAKIT 500 → 201, Kasa → HAVALE → 400, müşteri → müşteri NAKIT → 400, müşteri bakiyesi +500; Kasa (ID 122) bakiyesi −500. Kasa/INTERNAL/NAKIT ve aktif-pasif (D/C sütunları, `C − D` formülünün Kasa'da ters işaretli olması) şube çekmecesi örneğiyle yeniden anlatıldı; kullanıcı "anladım" dedi. PR #3 "Transfers, error handling and balance check" (açıklamayı kullanıcının isteğiyle asistan yazdı; What / Why / How to verify / Known limitations) → merge commit `75f263f`, branch GitHub'da ve yerelde silindi.
+**Commit:** `Merge pull request #3 from cetin-ckaya/feature/transfer` (bu kayıt `feature/statement`'ın ilk commit'ine girecek)
+**Hafta 3 değerlendirmesi:** Planlanan her şey bitti (Gün 13–18), tampon günü pekiştirmeye ayrıldı. Kapsam planın ötesine geçti: test kırılınca Kasa (V6) ve NAKIT kuralları eklendi. Kullanıcıyı en çok service yazarken "nereye ve nasıl yazacağım" zorladı; mantığı kuruyor, yapıda ipucuna ihtiyaç duyuyor → iskelet + `???` formatı işe yarıyor. İş miktarı kullanıcıya göre "iyi". Tekrar eden hatalar: atama yönü / scope, yanlış endpoint'te deneme, benzer test değerleri, `!x == y`.
+**Oracle kontrol listesi:** Hafta sonu durumu A1–A5 ✔. B, C, D, E başlamadı (B1/B2 Hafta 4'te).
+**Sıradaki:** Gün 20 — Hafta 4 (`feature/statement`): [V] "idempotency key explained"; idempotency tasarımı (key nerede tutulur, tekrar gelince ne döner), tasarım PROGRESS.md'ye.
+**Not:** Kasa bakiyesi ilk denemede yanlış ID ile 0 görüldü → bakiye endpoint'inin var olmayan hesapta 0 dönmesi yanıltıcı (PR'da known limitation). Kullanıcı PR açıklamasını iki hafta üst üste asistana yazdırdı; Hafta 4'te en azından "What" kısmını iskeletle kendisinin doldurması önerilebilir.
+
 ## Gün 18 — 2026-12-03 (Faz 1, Hafta 3)
 **Yapıldı:** `LedgerLineRepository.balanceOf` (native: `NVL(SUM(CASE direction WHEN 'C' THEN amount ELSE -amount END), 0)`, `:accountId` + `@Param`), `LedgerService.getBalance` (`readOnly`), `ledger.BalanceResponse` + `ledger.LedgerController` (`GET /accounts/{accountId}/balance`, `@PathVariable`, 200; ledger paketinde, account→ledger bağımlılığı olmasın). Swagger: 90 → 400.75 (250 + Gün 15'teki 150.75), 89 → −400.75, yeni hesap → 0. `TransferService`'e yetersiz bakiye kuralı (`compareTo(amount) < 0` → `IllegalStateException` 409); Swagger'da 89'dan 10, 90'dan 1000 → 409, 90'dan 100 → 201. Kural `TransferServiceTest`'i kırdı → asıl sorun: sisteme para girişi yoktu. `V6__seed_cash_account.sql` (Kasa: INTERNAL, TRY, `MZN-KASA-TRY`, customer NULL). Kurallar: NAKIT sadece INTERNAL kaynaktan, INTERNAL kaynaktan sadece NAKIT, INTERNAL kaynakta bakiye kontrolü yok (Kasa aktif hesap). Test: önce Kasa'dan 1000 NAKIT, sonra 300 HAVALE, sonda bakiye 700; yeşil.
 **Commit:** `feat: add account balance query and endpoint`, `feat: reject overdrafts and accept cash deposits from cash account`
