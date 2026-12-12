@@ -14,6 +14,8 @@ public class LedgerService {
     private final JournalEntryRepository journalEntryRepository;
     private final LedgerLineRepository ledgerLineRepository;
 
+    private static final int MAX_PAGE_SIZE = 100;
+
 
     public LedgerService(JournalEntryRepository journalEntryRepository, LedgerLineRepository ledgerLineRepository) {
         this.journalEntryRepository = journalEntryRepository;
@@ -110,8 +112,33 @@ public class LedgerService {
     }
 
     @Transactional(readOnly = true)
-    public List<StatementLine> getStatement(Long accountId) {
-        return ledgerLineRepository.statementOf(accountId);
+    public List<StatementLine> getStatement(Long accountId, LocalDate from, LocalDate to, int page, int size) {
+
+        if (from.isAfter(to))
+        {
+            throw new IllegalArgumentException("from must not be after to");
+        }
+
+        if (page <0)
+        {
+            throw new IllegalArgumentException("page must not be negative");
+        }
+
+        if (size < 1 || size > MAX_PAGE_SIZE )
+        {
+            throw new IllegalArgumentException("size must be between 1 and " +MAX_PAGE_SIZE);
+        }
+
+        int offset =  page * size;
+
+        LocalDate toExclusive = to.plusDays(1);
+
+        return ledgerLineRepository.statementOf(
+                accountId,
+                from,
+                toExclusive,
+                offset,
+                size);
     }
 
 

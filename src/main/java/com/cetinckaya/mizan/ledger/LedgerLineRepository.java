@@ -5,6 +5,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.List;
 
 public interface LedgerLineRepository extends JpaRepository<LedgerLine, Long> {
@@ -65,9 +66,18 @@ public interface LedgerLineRepository extends JpaRepository<LedgerLine, Long> {
                     JOIN   ledger_line   o  ON o.entry_id = l.entry_id
                                            AND o.line_id <> l.line_id
                     JOIN   account       cp ON cp.account_id = o.account_id
-                    WHERE  l.account_id = :accountId
-                    ORDER  BY l.created_at, l.line_id
+                     WHERE  l.account_id = :accountId
+                      AND  e.booking_date >= :fromDate
+                      AND  e.booking_date <  :toExclusive
+                      ORDER  BY l.created_at, l.line_id
+                   OFFSET :offset ROWS FETCH NEXT :size ROWS ONLY
 """,nativeQuery = true)
-    List<StatementLine> statementOf(@Param("accountId") Long accountId);
+    List<StatementLine> statementOf(
+            @Param("accountId") Long accountId,
+            @Param("fromDate") LocalDate fromDate,
+            @Param("toExclusive") LocalDate toExclusive,
+            @Param("offset") int offset,
+            @Param("size") int size
+            );
 
 }

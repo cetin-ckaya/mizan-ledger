@@ -1,5 +1,13 @@
 # İlerleme Kaydı
 
+## Gün 23 — 2026-12-12 (Faz 1, Hafta 4)
+**Yapıldı:** Ekstreye tarih aralığı ve sayfalama. Sorgu: `e.booking_date >= :fromDate AND e.booking_date < :toExclusive` (yarı açık aralık, Oracle `DATE` saat taşıdığı için) + `OFFSET :offset ROWS FETCH NEXT :size ROWS ONLY`. Repository 5 parametre (`LocalDate` × 2, `int` × 2). `LedgerService.getStatement`: `from.isAfter(to)` / `page < 0` / `size` 1..`MAX_PAGE_SIZE` (100) dışı → `IllegalArgumentException` (400); `offset = page * size`; `toExclusive = to.plusDays(1)`. Controller: `@RequestParam` + `@DateTimeFormat(iso = ISO.DATE)`, `page` varsayılan 0, `size` varsayılan 20; `from`/`to` zorunlu. Swagger'da 7 senaryo (sayfa 0/1/2, aynı gün aralığı → 2 satır, boş aralık, `from > to` → 400, `size=500` → 400) beklendiği gibi.
+**Commit:** `feat: add date range and pagination to account statement`
+**Takıldığı yer:** `@Param` adına SELECT alias'ı (`"bookingDate"`) yazıldı, iki parametreye aynı isim → alias (Oracle → Java) ile `:param` (Java → Oracle) farkı anlatıldı. Parametre tipi `LocalDateTime` → `LocalDate`. `toExclusive = LocalDate.now().plusDays(1)` (kullanıcının `to`'su yok sayılıyordu; Gün 14'teki sabit 250 ile aynı hata ailesi). Ters mesaj ("from must be after to"), sabit tırnak içinde (`"...MAX_PAGE_SIZE"`), `final static` sırası, `size` varsayılanı 1.
+**Oracle kontrol listesi:** —
+**Sıradaki:** Gün 24 — **[V]** "SQL window functions tutorial". Ekstreye yürüyen bakiye **[Oracle B2]**.
+**Not:** OFFSET sayfalaması derin sayfalarda yavaşlar (atlanan satırları yine okur); keyset sayfalaması Hafta 8 indeks ölçümlerinde konuşulabilir. Toplam satır sayısı / toplam sayfa dönülmüyor (istemci boş liste gelince durur). Filtre `booking_date` üzerinden, sıralama `created_at` üzerinden; ikisi şu an aynı gün ama valörlü işlemlerde ayrışabilir.
+
 ## Gün 22 — 2026-12-12 (Faz 1, Hafta 4)
 **Yapıldı:** Hesap ekstresi. `LedgerLineRepository.statementOf`: 4 tablolu native JOIN (`ledger_line l` → `journal_entry e` → self-join `ledger_line o` (aynı entry, farklı line) → `account cp` = karşı IBAN), text block, çift tırnaklı alias'lar, `ORDER BY l.created_at, l.line_id`. `ledger/StatementLine` interface projection (getter adı = alias). `LedgerService.getStatement` (`readOnly`), `GET /accounts/{accountId}/statement` (`LedgerController`). Swagger: Kasa → 170 NAKIT 1000, 170 → 171 HAVALE 1000; 171'in ekstresi döndü. Boş `idempotencyKey` → 400 doğrulandı (validation çalışıyor).
 **Commit:** `feat: add account statement endpoint with native join query`
