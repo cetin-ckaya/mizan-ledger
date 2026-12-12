@@ -48,4 +48,26 @@ public interface LedgerLineRepository extends JpaRepository<LedgerLine, Long> {
                  + "FROM ledger_line WHERE account_id = :accountId",
            nativeQuery = true)
     BigDecimal balanceOf(@Param("accountId") Long accountId);
+
+
+    @Query(value = """
+        SELECT e.reference_no   AS "referenceNo",
+                           e.transfer_type  AS "transferType",
+                           l.direction      AS "direction",
+                           l.amount         AS "amount",
+                           cp.iban          AS "counterpartyIban",
+                           e.description    AS "description",
+                           e.booking_date   AS "bookingDate",
+                           e.value_date     AS "valueDate",
+                           SYS_EXTRACT_UTC(l.created_at) AS "createdAt"
+                    FROM   ledger_line l
+                    JOIN   journal_entry e  ON e.entry_id = l.entry_id
+                    JOIN   ledger_line   o  ON o.entry_id = l.entry_id
+                                           AND o.line_id <> l.line_id
+                    JOIN   account       cp ON cp.account_id = o.account_id
+                    WHERE  l.account_id = :accountId
+                    ORDER  BY l.created_at, l.line_id
+""",nativeQuery = true)
+    List<StatementLine> statementOf(@Param("accountId") Long accountId);
+
 }

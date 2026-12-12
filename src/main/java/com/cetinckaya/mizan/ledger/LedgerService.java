@@ -109,5 +109,10 @@ public class LedgerService {
         ));
     }
 
+    @Transactional(readOnly = true)
+    public List<StatementLine> getStatement(Long accountId) {
+        return ledgerLineRepository.statementOf(accountId);
+    }
+
 
 }
