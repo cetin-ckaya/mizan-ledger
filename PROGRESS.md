@@ -1,5 +1,13 @@
 # İlerleme Kaydı
 
+## Gün 24 — 2026-12-12 (Faz 1, Hafta 4)
+**Yapıldı:** Ekstreye yürüyen bakiye (`balanceAfter`). Window function: `SUM(CASE direction WHEN 'C' THEN amount ELSE -amount END) OVER (PARTITION BY account_id ORDER BY created_at, line_id ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW)`. Sorgu iki aşamalı: `WITH account_lines` (CTE) hesabın bütün geçmişi üzerinden bakiyeyi hesaplar; tarih filtresi + `OFFSET/FETCH` dış sorguda, bakiyeden sonra. Pencere ve dış `ORDER BY` aynı. `StatementLine.getBalanceAfter()` (`BigDecimal`). Swagger: 170 → NAKIT 1000 / HAVALE 0; `page=1&size=1` → HAVALE tek başına `balanceAfter = 0` (sayfalamadan önce hesaplandığı kanıtlandı).
+**Commit:** `feat: add running balance to account statement`
+**Takıldığı yer:** Yok. Tuzak sorusunu (filtre pencereden önce çalışırsa bakiye yanlış başlar: −200 yerine 800) kullanıcı doğru cevapladı. Sorguyu asistan yazdı (kullanıcının SQL tercihi).
+**Oracle kontrol listesi:** B2 ✔, B3 (O) ✔
+**Sıradaki:** Gün 25 — Havale/EFT/FAST: ACCOUNT_LIMIT, FAST limiti, EFT saat kuralı. Güncel değerler TCMB'den.
+**Not:** Video izlendi mi teyit edilmedi. İç sorgu her çağrıda hesabın bütün geçmişini tarıyor; büyük hesapta maliyetli (Hafta 8 indeks / Hafta 9 partition ölçümlerinde ele alınacak). Ekstre için otomatik test hâlâ yok.
+
 ## Gün 23 — 2026-12-12 (Faz 1, Hafta 4)
 **Yapıldı:** Ekstreye tarih aralığı ve sayfalama. Sorgu: `e.booking_date >= :fromDate AND e.booking_date < :toExclusive` (yarı açık aralık, Oracle `DATE` saat taşıdığı için) + `OFFSET :offset ROWS FETCH NEXT :size ROWS ONLY`. Repository 5 parametre (`LocalDate` × 2, `int` × 2). `LedgerService.getStatement`: `from.isAfter(to)` / `page < 0` / `size` 1..`MAX_PAGE_SIZE` (100) dışı → `IllegalArgumentException` (400); `offset = page * size`; `toExclusive = to.plusDays(1)`. Controller: `@RequestParam` + `@DateTimeFormat(iso = ISO.DATE)`, `page` varsayılan 0, `size` varsayılan 20; `from`/`to` zorunlu. Swagger'da 7 senaryo (sayfa 0/1/2, aynı gün aralığı → 2 satır, boş aralık, `from > to` → 400, `size=500` → 400) beklendiği gibi.
 **Commit:** `feat: add date range and pagination to account statement`

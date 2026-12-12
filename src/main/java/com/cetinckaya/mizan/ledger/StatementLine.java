@@ -14,6 +14,8 @@ public interface StatementLine {
 
     BigDecimal getAmount();
 
+    BigDecimal getBalanceAfter();
+
     String getCounterpartyIban();
 
     String getDescription();
