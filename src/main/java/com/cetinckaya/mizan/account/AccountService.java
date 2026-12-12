@@ -3,6 +3,9 @@ package com.cetinckaya.mizan.account;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
+import java.util.Optional;
+
 @Service
 public class AccountService {
 
@@ -49,6 +52,12 @@ public class AccountService {
                 .orElseThrow(() -> new AccountNotFoundException(iban));
 
         return toResponse(account);
+    }
+
+    @Transactional(readOnly = true)
+    public Optional<BigDecimal> findTransferLimit(Long accountId, String transferType)
+    {
+        return accountRepository.findTransferLimit(accountId, transferType);
     }
 
     private AccountResponse toResponse(Account account) {

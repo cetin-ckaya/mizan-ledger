@@ -12,17 +12,29 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.time.Clock;
+import java.time.DayOfWeek;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.util.Optional;
+
 
 @Service
 public class TransferService {
+
+    private static final LocalTime EFT_OPEN = LocalTime.of(8, 30);
+    private static final LocalTime EFT_CLOSE = LocalTime.of(17, 30);
+    private static final BigDecimal FAST_MAX_AMOUNT = new BigDecimal("300000");
+
     private final AccountService accountService;
     private final LedgerService ledgerService;
+    private final Clock clock;
 
 
-    public TransferService(AccountService accountService, LedgerService ledgerService) {
+    public TransferService(AccountService accountService, LedgerService ledgerService, Clock clock) {
         this.accountService = accountService;
         this.ledgerService = ledgerService;
+        this.clock = clock;
     }
 
 
@@ -93,6 +105,36 @@ public class TransferService {
             throw new IllegalArgumentException("Internal accounts can only be used for NAKIT");
         }
 
+        //EFT işleminini hangi şartları sağlaması gerektiğini kontrol ettiğimiz koşul bloğu.
+        if (transferRequest.transferType() == TransferType.EFT) {
+            LocalDateTime now =  LocalDateTime.now(clock);
+
+            DayOfWeek day = now.getDayOfWeek();
+            LocalTime time = now.toLocalTime();
+
+            boolean weekend = day == DayOfWeek.SATURDAY || day == DayOfWeek.SUNDAY;
+
+            boolean inHours = !time.isBefore(EFT_OPEN) && time.isBefore(EFT_CLOSE);
+
+            if (weekend || !inHours) {
+                throw new IllegalStateException("EFT is only available on weekdays between 08:30 and 17:30 (Europe/Istanbul)");
+            }
+        }
+
+        if (transferRequest.transferType() == TransferType.FAST && transferRequest.amount().compareTo(FAST_MAX_AMOUNT) > 0) {
+            throw new IllegalArgumentException("FAST amount must not exceed " + FAST_MAX_AMOUNT + " TRY");
+        }
+
+        // Hesaba özel limit: tabloda satır varsa uygula, yoksa sadece genel kurallar geçerli.
+        Optional<BigDecimal> accountLimit = accountService.findTransferLimit(
+                source.id(),
+                transferRequest.transferType().name());
+
+        if (accountLimit.isPresent() && transferRequest.amount().compareTo(accountLimit.get()) > 0) {
+            throw new IllegalStateException("Amount exceeds the account's " + transferRequest.transferType()
+                    + " limit of " + accountLimit.get() + " TRY");
+        }
+
         if (!fromInternal) {
             BigDecimal balance = ledgerService.getBalance(source.id());
 
@@ -100,6 +142,7 @@ public class TransferService {
                 throw new IllegalStateException("Insufficient balance");
             }
         }
+
 
 
         PostedEntry posted = ledgerService.postTransfer(
