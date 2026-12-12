@@ -12,7 +12,9 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.util.List;
 
+import java.util.UUID;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @SpringBootTest
@@ -54,7 +56,7 @@ public class TransferServiceTest {
                 new BigDecimal("1000"),
                 TransferType.NAKIT,
                 null,
-                null
+                UUID.randomUUID().toString()
         ));
 
         TransferResponse response = transferService.transfer(new TransferRequest(
@@ -63,7 +65,7 @@ public class TransferServiceTest {
                 new BigDecimal("300"),
                 TransferType.HAVALE,
                 null,
-                null
+                UUID.randomUUID().toString()
         ));
 
         /*
@@ -125,5 +127,118 @@ public class TransferServiceTest {
         assertEquals(0, debitTotal.compareTo(new BigDecimal("300")));
 
 
+    }
+
+    @Test
+    void sameIdempotencyKeyCreatesOneTransfer(){
+        AccountResponse account = accountService.createAccount(new CreateAccountRequest(
+                "TR2345684521",
+                1L,
+                Currency.TRY,
+                AccountType.VADESIZ
+        ));
+
+        AccountResponse account2 = accountService.createAccount(new CreateAccountRequest(
+                "TR12345684521",
+                1L,
+                Currency.TRY,
+                AccountType.VADESIZ
+        ));
+
+        transferService.transfer(new TransferRequest(
+                "MZN-KASA-TRY",
+                "TR2345684521",
+                new BigDecimal("1000"),
+                TransferType.NAKIT,
+                null,
+                UUID.randomUUID().toString()
+        ));
+
+        String key = UUID.randomUUID().toString();
+
+
+
+        TransferResponse first = transferService.transfer(new TransferRequest(
+                "TR2345684521",
+                "TR12345684521",
+                new BigDecimal("100"),
+                TransferType.HAVALE,
+                null,
+                key
+        ));
+
+        for (int i = 0; i < 9; i++) {
+            TransferResponse again = transferService.transfer(new TransferRequest(
+                    "TR2345684521",
+                    "TR12345684521",
+                    new BigDecimal("100"),
+                    TransferType.HAVALE,
+                    null,
+                    key
+            ));
+            assertEquals(first.entryId(), again.entryId());
+        }
+
+        //Para sadece BİR kez gitmiş olmalı.
+        assertEquals(0, ledgerService.getBalance(account.id()).compareTo(new BigDecimal("900")));
+
+        assertEquals(0,ledgerService.getBalance(account2.id()).compareTo(new BigDecimal("100")));
+    }
+
+    @Test
+    void sameKeyWithDifferentRequestIsRejected(){
+        AccountResponse account = accountService.createAccount(new CreateAccountRequest(
+                "TR32345684521",
+                1L,
+                Currency.TRY,
+                AccountType.VADESIZ
+        ));
+
+        AccountResponse account2 = accountService.createAccount(new CreateAccountRequest(
+                "TR212345684521",
+                1L,
+                Currency.TRY,
+                AccountType.VADESIZ
+        ));
+
+        transferService.transfer(new TransferRequest(
+                "MZN-KASA-TRY",
+                "TR32345684521",
+                new BigDecimal("1000"),
+                TransferType.NAKIT,
+                null,
+                UUID.randomUUID().toString()
+        ));
+
+        String key = UUID.randomUUID().toString();
+
+        TransferResponse first = transferService.transfer(new TransferRequest(
+                "TR32345684521",
+                "TR212345684521",
+                new BigDecimal("100"),
+                TransferType.HAVALE,
+                null,
+                key
+        ));
+
+        /*
+         Aynı key, FARKLI tutar (500): key başka bir niyete tekrar kullanılıyor.
+         TransferService içerik karşılaştırmasında sameRequest=false bulur ve
+         IllegalStateException fırlatır (API'de 409). assertThrows bunu bekler;
+         exception gelmezse test kırmızı olur.
+         Lambda (() -> ...) şart: çağrıyı assertThrows kendisi çalıştırıp exception'ı yakalasın.
+         */
+        assertThrows(IllegalStateException.class, () -> transferService.transfer(new TransferRequest(
+                "TR32345684521",
+                "TR212345684521",
+                new BigDecimal("500"),         // farklı tutar
+                TransferType.HAVALE,
+                null,
+                key                            // aynı key
+        )));
+
+        // Para sadece ilk (100 TL'lik) istek kadar gitmiş olmalı: 1000 - 100 = 900.
+        assertEquals(0, ledgerService.getBalance(account.id()).compareTo(new BigDecimal("900")));
+        assertEquals(0, ledgerService.getBalance(account2.id()).compareTo(new BigDecimal("100")));
     }
 }

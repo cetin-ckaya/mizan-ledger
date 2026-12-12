@@ -5,6 +5,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.List;
 
 public interface LedgerLineRepository extends JpaRepository<LedgerLine, Long> {
@@ -48,4 +49,48 @@ public interface LedgerLineRepository extends JpaRepository<LedgerLine, Long> {
                  + "FROM ledger_line WHERE account_id = :accountId",
            nativeQuery = true)
     BigDecimal balanceOf(@Param("accountId") Long accountId);
+
+
+    @Query(value = """
+            WITH account_lines AS (
+                SELECT l.line_id,
+                       l.entry_id,
+                       l.direction,
+                       l.amount,
+                       l.created_at,
+                       SUM(CASE l.direction WHEN 'C' THEN l.amount ELSE -l.amount END)
+                           OVER (PARTITION BY l.account_id
+                                 ORDER BY l.created_at, l.line_id
+                                 ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS balance_after
+                FROM   ledger_line l
+                WHERE  l.account_id = :accountId
+            )
+            SELECT e.reference_no                 AS "referenceNo",
+                   e.transfer_type                AS "transferType",
+                   x.direction                    AS "direction",
+                   x.amount                       AS "amount",
+                   x.balance_after                AS "balanceAfter",
+                   cp.iban                        AS "counterpartyIban",
+                   e.description                  AS "description",
+                   e.booking_date                 AS "bookingDate",
+                   e.value_date                   AS "valueDate",
+                   SYS_EXTRACT_UTC(x.created_at)  AS "createdAt"
+            FROM   account_lines x
+            JOIN   journal_entry e  ON e.entry_id = x.entry_id
+            JOIN   ledger_line   o  ON o.entry_id = x.entry_id
+                                   AND o.line_id <> x.line_id
+            JOIN   account       cp ON cp.account_id = o.account_id
+            WHERE  e.booking_date >= :fromDate
+              AND  e.booking_date <  :toExclusive
+            ORDER  BY x.created_at, x.line_id
+            OFFSET :offset ROWS FETCH NEXT :size ROWS ONLY
+            """, nativeQuery = true)
+    List<StatementLine> statementOf(
+            @Param("accountId") Long accountId,
+            @Param("fromDate") LocalDate fromDate,
+            @Param("toExclusive") LocalDate toExclusive,
+            @Param("offset") int offset,
+            @Param("size") int size
+            );
+
 }
