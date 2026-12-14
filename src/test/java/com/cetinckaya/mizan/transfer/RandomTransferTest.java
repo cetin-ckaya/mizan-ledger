@@ -1,5 +1,6 @@
 package com.cetinckaya.mizan.transfer;
 
+import com.cetinckaya.mizan.TestcontainersConfiguration;
 import com.cetinckaya.mizan.account.AccountResponse;
 import com.cetinckaya.mizan.account.AccountService;
 import com.cetinckaya.mizan.account.AccountType;
@@ -11,7 +12,9 @@ import com.cetinckaya.mizan.ledger.TransferType;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.annotation.Import;
 import org.springframework.transaction.annotation.Transactional;
+
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
@@ -24,6 +27,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @SpringBootTest
 @Transactional          //test bitince her şeyi rollbackleyen anotasyon bu sayede db de iz bırakılmaz
+@Import(TestcontainersConfiguration.class)
 public class RandomTransferTest {
     private static final int ACCOUNT_COUNT = 10;
     private static final int TRANSFER_COUNT = 1000;
@@ -39,6 +43,9 @@ public class RandomTransferTest {
 
     @Autowired
     private LedgerLineRepository  ledgerLineRepository;
+
+
+
 
     @Test
     void randomTransferKeepLedgerBalanced(){

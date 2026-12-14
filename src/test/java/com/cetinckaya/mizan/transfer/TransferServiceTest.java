@@ -1,5 +1,6 @@
 package com.cetinckaya.mizan.transfer;
 
+import com.cetinckaya.mizan.TestcontainersConfiguration;
 import com.cetinckaya.mizan.account.*;
 import com.cetinckaya.mizan.common.Currency;
 import com.cetinckaya.mizan.ledger.*;
@@ -7,6 +8,7 @@ import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.annotation.Import;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
@@ -19,6 +21,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @SpringBootTest
 @Transactional
+@Import(TestcontainersConfiguration.class)
 public class TransferServiceTest {
     @Autowired
     private TransferService transferService;

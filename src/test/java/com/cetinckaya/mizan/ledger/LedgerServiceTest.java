@@ -1,5 +1,6 @@
 package com.cetinckaya.mizan.ledger;
 
+import com.cetinckaya.mizan.TestcontainersConfiguration;
 import com.cetinckaya.mizan.account.Account;
 import com.cetinckaya.mizan.account.AccountRepository;
 import com.cetinckaya.mizan.account.AccountStatus;
@@ -8,6 +9,7 @@ import com.cetinckaya.mizan.common.Currency;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.annotation.Import;
 import org.springframework.dao.DataIntegrityViolationException;
 
 import java.math.BigDecimal;
@@ -16,6 +18,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 @SpringBootTest
+@Import(TestcontainersConfiguration.class)
 public class LedgerServiceTest {
     @Autowired
     private LedgerService ledgerService;
