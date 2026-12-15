@@ -1,5 +1,13 @@
 # İlerleme Kaydı
 
+## Gün 29 — 2026-12-15 (Faz 1, Hafta 5)
+**Yapıldı:** `TransferServiceTest`'e yardımcı metot `openAccountWithBalance(String iban, BigDecimal amount)` (VADESIZ/TRY hesap açar, tutar `> 0` ise Kasa'dan NAKIT yatırır); mevcut 3 test buna geçirildi. 3 yeni test: `insufficientBalanceIsRejectedWithoutTrace` (100 TL'den 150 → `IllegalStateException`, mesaj "Insufficient balance" birebir, bakiyeler 100/0 değişmedi, `findByIdempotencyKey(key).isEmpty()`), `transferAllBalance` (sınır değer: 100'den tam 100 → 0/100), `rejectedTransferDoesNotConsumeIdempotencyKey` (150 reddedilir → NAKIT 100 yatırılır → aynı key ve içerikle tekrar → geçer, 50/150, key artık kayıtlı). Kullanıcı tasarım sorusunu doğru cevapladı: B, key sadece başarılı transferle aynı transaction'da `journal_entry`'ye yazılıyor. İlk kez görev listesi formatıyla (iskelet yok) çalışıldı.
+**Commit:** `test: cover insufficient balance, exact balance and key reuse after rejection`
+**Takıldığı yer:** Yardımcı metotta `amount != null` (sıfır tutarda DB check hatası) → `compareTo(ZERO) > 0`; isim `createAccount` → `openAccountWithBalance`. Testlerde ilk turda doğrulama adımları eksik bırakıldı (mesaj, iz kontrolleri, sınır testinin bakiyeleri). `assertEquals(0, x.compareTo(y))` neden `0` sorusu → compareTo işaret tablosu. `assertEquals(0, boolean)` ve `assertTrue(true  ...)` → assertion türleri özeti (sayı / BigDecimal / boolean). Mesaj metnini bulamadı → Ctrl+Shift+F önerildi.
+**Oracle kontrol listesi:** —
+**Sıradaki:** Gün 30 — Testler: ledger toplamı sıfır, transfer tipi kuralları (`Clock.fixed` ile EFT, FAST limiti, hesap limiti).
+**Not:** Mockito "self-attaching / dynamic agent" uyarıları zararsız (gelecek JDK'larda Maven'da `-javaagent` tanımı gerekecek). `insufficientBalanceIsRejectedWithoutTrace`'te değişken adları hâlâ `account`/`account2` (öneri: `source`/`target`). Aynı key'in önce 409 sonra 201 alabilmesi bilinçli trade-off (MULAKAT.md'de).
+
 ## Gün 28 — 2026-12-14 (Faz 1, Hafta 5)
 **Yapıldı:** Testcontainers. `pom.xml`: `spring-boot-testcontainers`, `testcontainers-junit-jupiter`, `testcontainers-oracle-free` (test scope, sürümler Spring Boot parent'tan; Testcontainers 2.0.5). `src/test/.../TestcontainersConfiguration`: `@TestConfiguration(proxyBeanMethods = false)`, `@Bean @ServiceConnection OracleContainer("gvenzl/oracle-free:23")`. 6 test sınıfının hepsine `@Import(TestcontainersConfiguration.class)`. Geliştirme Oracle'ı kapalıyken (`docker compose stop`) ve `DB_PASSWORD` tanımlı olmayan bir terminalde `.\mvnw test` → **8 test, 0 hata, BUILD SUCCESS** (~2,5 dk; konteyner açılışı + V1–V7 migration sıfırdan). CI ortamının birebir benzeri.
 **Commit:** `test: run integration tests against Oracle via Testcontainers`
