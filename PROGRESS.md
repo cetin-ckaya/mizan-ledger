@@ -1,5 +1,13 @@
 # İlerleme Kaydı
 
+## Gün 31 — 2026-12-16 (Faz 1, Hafta 5)
+**Yapıldı:** `transfer/ConcurrentTransferTest.concurrentTransfersDoNotOverdrawAccount`: 100 TL'lik hesaptan 20 thread ile aynı anda 20 × 100 TL HAVALE (`ExecutorService`, `invokeAll`, `Future<Boolean>`). Sınıfta bilerek `@Transactional` yok: diğer thread'ler commit edilmemiş hesabı göremezdi. Beklenen: 1 kabul, kaynak 0, hedef 100. **Gözlenen: test kırmızı, hesap eksiye düşüyor.** Üç koşu: 10 kabul / −900, 8 kabul / −700, 10 kabul / −900. Bütün set: 20 test, 1 hata (sadece bu test, beklenen).
+**Commit:** `test: add concurrent transfer test that exposes overdraft race`
+**Takıldığı yer:** `tasks.add(...)` kapanış parantezi. `InterruptedException` boş catch ile yutuluyordu → imzada `throws Exception`. Lambda'da `catch (Exception)` beklenmeyen hataları "reddedildi" sayıyordu → `IllegalStateException`. Sonuç listesini dolaşıp `true` sayma.
+**Oracle kontrol listesi:** —
+**Sıradaki:** Gün 32 — Race condition analizi; test `@Disabled`, gerekçesi yorumda.
+**Not:** Branch şu an bilinçli olarak kırmızı; PR'dan önce (Gün 32) `@Disabled` eklenecek. Kabul sayısının 10'u aşmamasının muhtemel nedeni HikariCP'nin varsayılan 10 bağlantısı (ayrıca denenmedi). Test Testcontainers veritabanına kalıcı (commit'li) veri yazıyor; konteyner her koşuda sıfırdan kurulduğu için sorun değil.
+
 ## Gün 30 — 2026-12-16 (Faz 1, Hafta 5)
 **Yapıldı:** `transfer/TransferTypeRulesTest` (8 test). `serviceAt(LocalDateTime)` yardımcı metodu `TransferService`'i `Clock.fixed` (Europe/Istanbul) ile elle kuruyor, böylece testler çalıştığı günden ve saatten bağımsız. EFT: hafta içi 10:30 geçer, cumartesi 10:30 ret, 08:30 geçer (sınır dahil), 17:30 ret (sınır hariç). FAST: tam 300000 geçer, 300000.01 → `IllegalArgumentException`. Hesap limiti: HAVALE için 500 limit; 500 geçer, 501 → `IllegalStateException`. Ret testlerinde mesaj birebir ve kaynak bakiyesinin değişmediği kontrol ediliyor. Limit için API olmadığından `setTransferLimit` yardımcı metodu `JdbcTemplate` ile `account_limit`'e satır ekliyor (test transaction'ında, rollback oluyor). "Ledger toplamı sıfır" maddesi Gün 27'deki `RandomTransferTest` ile zaten karşılanıyor. Bütün set: `mvnw test` → **19 test, 0 hata, BUILD SUCCESS** (1 dk 38 sn).
 **Commit:** `test: cover EFT hours, FAST limit and account transfer limits`
