@@ -1,17 +1,20 @@
 package com.cetinckaya.mizan.account;
 
 
+import com.cetinckaya.mizan.TestcontainersConfiguration;
 import com.cetinckaya.mizan.common.Currency;
 import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.annotation.Import;
 import org.springframework.transaction.annotation.Transactional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 @SpringBootTest
 @Transactional
+@Import(TestcontainersConfiguration.class)
 public class AccountRepositoryTest {
 
     @Autowired

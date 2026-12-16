@@ -93,4 +93,18 @@ public interface LedgerLineRepository extends JpaRepository<LedgerLine, Long> {
             @Param("size") int size
             );
 
+    //Bütün defter: D toplamı − C toplamı. Hiç satır yoksa NULL yerine 0.
+    @Query(value = "SELECT NVL(SUM(CASE direction WHEN 'D' THEN amount ELSE -amount END), 0)\n" +
+            "FROM   ledger_line", nativeQuery = true)
+    BigDecimal ledgerImbalance();
+
+    //2) Satırlarının toplamı sıfır OLMAYAN fişlerin sayısı. Doğru defterde 0.
+    @Query(value = "SELECT COUNT(*)\n" + "FROM  (SELECT entry_id\n" +
+            "       FROM   ledger_line\n" +
+            "       GROUP  BY entry_id\n" +
+            "       HAVING SUM(CASE direction WHEN 'D' THEN amount ELSE -amount END) <> 0)",nativeQuery = true)
+    Long countUnbalancedEntries();
+
+
+
 }

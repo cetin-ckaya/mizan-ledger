@@ -1,5 +1,6 @@
 package com.cetinckaya.mizan.transfer;
 
+import com.cetinckaya.mizan.TestcontainersConfiguration;
 import com.cetinckaya.mizan.account.*;
 import com.cetinckaya.mizan.common.Currency;
 import com.cetinckaya.mizan.ledger.*;
@@ -7,6 +8,7 @@ import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.annotation.Import;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
@@ -19,6 +21,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @SpringBootTest
 @Transactional
+@Import(TestcontainersConfiguration.class)
 public class TransferServiceTest {
     @Autowired
     private TransferService transferService;
@@ -34,32 +37,37 @@ public class TransferServiceTest {
     @Autowired
     private LedgerService ledgerService;
 
+    //bu kodu birçok kez kullanmaız gerektiği için class içinde private olarak metot oluşturdum
+    private AccountResponse openAccountWithBalance(String iban, BigDecimal amount)
+    {
+        AccountResponse account = accountService.createAccount(new CreateAccountRequest(
+                iban,
+                1L,
+                Currency.TRY,
+                AccountType.VADESIZ
+        ));
+
+        if (amount.compareTo(BigDecimal.ZERO) > 0) {
+            transferService.transfer(new TransferRequest(
+                    "MZN-KASA-TRY",
+                    iban,
+                    amount,
+                    TransferType.NAKIT,
+                    null,
+                    UUID.randomUUID().toString()
+            ));
+        }
+
+        return account;
+    }
+
     @Test
     void transferWriteBalancedEntry() {
-        AccountResponse account = accountService.createAccount(new CreateAccountRequest(
-                "TR45684521",
-                1L,
-                Currency.TRY,
-                AccountType.VADESIZ
-        ));
+        AccountResponse account = openAccountWithBalance("TR45684521",new BigDecimal("1000.00"));
 
-        AccountResponse account2 = accountService.createAccount(new CreateAccountRequest(
-                "TR45684456521",
-                1L,
-                Currency.TRY,
-                AccountType.VADESIZ
-        ));
+        openAccountWithBalance("TR45684456521",BigDecimal.ZERO);
 
-        transferService.transfer(new TransferRequest(
-                "MZN-KASA-TRY",
-                "TR45684521",
-                new BigDecimal("1000"),
-                TransferType.NAKIT,
-                null,
-                UUID.randomUUID().toString()
-        ));
-
-        TransferResponse response = transferService.transfer(new TransferRequest(
+                TransferResponse response = transferService.transfer(new TransferRequest(
                 "TR45684521",
                 "TR45684456521",
                 new BigDecimal("300"),
@@ -131,28 +139,10 @@ public class TransferServiceTest {
 
     @Test
     void sameIdempotencyKeyCreatesOneTransfer(){
-        AccountResponse account = accountService.createAccount(new CreateAccountRequest(
-                "TR2345684521",
-                1L,
-                Currency.TRY,
-                AccountType.VADESIZ
-        ));
 
-        AccountResponse account2 = accountService.createAccount(new CreateAccountRequest(
-                "TR12345684521",
-                1L,
-                Currency.TRY,
-                AccountType.VADESIZ
-        ));
+        AccountResponse account = openAccountWithBalance("TR2345684521",new BigDecimal("1000.00"));
 
-        transferService.transfer(new TransferRequest(
-                "MZN-KASA-TRY",
-                "TR2345684521",
-                new BigDecimal("1000"),
-                TransferType.NAKIT,
-                null,
-                UUID.randomUUID().toString()
-        ));
+        AccountResponse account2 = openAccountWithBalance("TR12345684521", BigDecimal.ZERO);
 
         String key = UUID.randomUUID().toString();
 
@@ -187,28 +177,10 @@ public class TransferServiceTest {
 
     @Test
     void sameKeyWithDifferentRequestIsRejected(){
-        AccountResponse account = accountService.createAccount(new CreateAccountRequest(
-                "TR32345684521",
-                1L,
-                Currency.TRY,
-                AccountType.VADESIZ
-        ));
 
-        AccountResponse account2 = accountService.createAccount(new CreateAccountRequest(
-                "TR212345684521",
-                1L,
-                Currency.TRY,
-                AccountType.VADESIZ
-        ));
+        AccountResponse account = openAccountWithBalance("TR32345684521", new BigDecimal("1000.00"));
 
-        transferService.transfer(new TransferRequest(
-                "MZN-KASA-TRY",
-                "TR32345684521",
-                new BigDecimal("1000"),
-                TransferType.NAKIT,
-                null,
-                UUID.randomUUID().toString()
-        ));
+        AccountResponse account2 = openAccountWithBalance("TR212345684521", BigDecimal.ZERO);
 
         String key = UUID.randomUUID().toString();
 
@@ -240,5 +212,101 @@ public class TransferServiceTest {
         // Para sadece ilk (100 TL'lik) istek kadar gitmiş olmalı: 1000 - 100 = 900.
         assertEquals(0, ledgerService.getBalance(account.id()).compareTo(new BigDecimal("900")));
         assertEquals(0, ledgerService.getBalance(account2.id()).compareTo(new BigDecimal("100")));
+    }
+
+    //yetersiz bakiye reddediliyor ve iz bırakmıyor test metotu
+    @Test
+    void insufficientBalanceIsRejectedWithoutTrace(){
+        AccountResponse account = openAccountWithBalance("TR1357911",new BigDecimal("100.00"));
+
+        AccountResponse account2 = openAccountWithBalance("TR246810", BigDecimal.ZERO);
+
+        String key = UUID.randomUUID().toString();
+
+        IllegalStateException exception = assertThrows(IllegalStateException.class, () -> transferService.transfer(new TransferRequest(
+                account.iban(),
+                account2.iban(),
+                new BigDecimal("150"),
+                TransferType.HAVALE,
+                null,
+                key
+        )));
+
+        assertEquals("Insufficient balance", exception.getMessage());
+
+        //compareTo iki sayıyı karşılaştırır ve sonucu bir işaretle bildirir:
+        assertEquals(0, ledgerService.getBalance(account.id()).compareTo(new BigDecimal("100")));
+
+        assertEquals(0, ledgerService.getBalance(account2.id()).compareTo(new BigDecimal("0")));
+
+        //parametre boolean türünde bir değer döndürdüğü için assertrue ile doğru mu kontrolu sağlarız
+        assertTrue(ledgerService.findByIdempotencyKey(key).isEmpty());
+
+    }
+
+    //kullanıcı elindeki tüm parasını havale edebiliyor mu testi
+    @Test
+    void transferAllBalance(){
+        AccountResponse source = openAccountWithBalance("TRTEST123",new BigDecimal("100.00"));
+
+        AccountResponse target = openAccountWithBalance("TRTEST1234",BigDecimal.ZERO);
+
+        transferService.transfer(new TransferRequest(
+                source.iban(),
+                target.iban(),
+                new BigDecimal("100"),
+                TransferType.HAVALE,
+                null,
+                UUID.randomUUID().toString()
+        ));
+
+        assertEquals(0, ledgerService.getBalance(source.id()).compareTo(new BigDecimal("0")));
+        assertEquals(0, ledgerService.getBalance(target.id()).compareTo(new BigDecimal("100")));
+    }
+
+    //Reddedilen transfer, idempotency key'ini harcamaz.
+    @Test
+    void rejectedTransferDoesNotConsumeIdempotencyKey(){
+        AccountResponse source = openAccountWithBalance("TRTEST123456", new BigDecimal("100.00"));
+        AccountResponse target = openAccountWithBalance("TRTEST123456789", new BigDecimal("0"));
+
+        String key = UUID.randomUUID().toString();
+
+        IllegalStateException exception = assertThrows(IllegalStateException.class, () -> transferService.transfer(new TransferRequest(
+                source.iban(),
+                target.iban(),
+                new BigDecimal("150"),
+                TransferType.HAVALE,
+                null,
+                key
+        )));
+
+        assertEquals("Insufficient balance", exception.getMessage());
+
+        transferService.transfer(new TransferRequest(
+                "MZN-KASA-TRY",
+                source.iban(),
+                new BigDecimal("100"),
+                TransferType.NAKIT,
+                null,
+                UUID.randomUUID().toString()
+        ));
+
+        transferService.transfer(new TransferRequest(
+                source.iban(),
+                target.iban(),
+                new BigDecimal("150"),
+                TransferType.HAVALE,
+                null,
+                key
+        ));
+
+        //kullanıcıların hesap bakiyeleri istediğimiz gibi geldi mi kontrol ediyoruz
+        assertEquals(0, ledgerService.getBalance(source.id()).compareTo(new BigDecimal("50")));
+        assertEquals(0, ledgerService.getBalance(target.id()).compareTo(new BigDecimal("150")));
+
+        //bu key ile işlem var mı kontrolu - var olmasını istiyoruz yok derse hata fırlatıcak
+        assertTrue(ledgerService.findByIdempotencyKey(key).isPresent());
+
     }
 }

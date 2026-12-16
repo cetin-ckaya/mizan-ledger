@@ -1,5 +1,6 @@
 package com.cetinckaya.mizan.ledger;
 
+import com.cetinckaya.mizan.TestcontainersConfiguration;
 import com.cetinckaya.mizan.account.Account;
 import com.cetinckaya.mizan.account.AccountRepository;
 import com.cetinckaya.mizan.account.AccountStatus;
@@ -9,6 +10,7 @@ import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.annotation.Import;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
@@ -19,6 +21,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 @SpringBootTest
 @Transactional
+@Import(TestcontainersConfiguration.class)
 public class LedgerRepositoryTest {
 
     @Autowired
