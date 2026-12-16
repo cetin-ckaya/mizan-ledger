@@ -63,7 +63,7 @@ public class ConcurrentTransferTest {
 
     //paralel şekilde 20 transfer gerçekliştiirnce ne oluyor testi
     @Test
-    @Disabled("bilerek hata aldığımız bir test bu yüzden disabled yaptık. Bilerek hata almamızın nedeni aynı anda transfer yapınca ne olucak testiydi")
+    @Disabled("Known race condition: account can be overdrawn. Enable when row locking is added")
     void concurrentTransfersDoNotOverdrawAccount() throws Exception{
         AccountResponse source = openAccountWithBalance("TRCONCURRENT1", new BigDecimal("100"));
         AccountResponse target =  openAccountWithBalance("TRCONCURRENT2", new BigDecimal("0"));
