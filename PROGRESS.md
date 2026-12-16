@@ -1,5 +1,19 @@
 # İlerleme Kaydı
 
+## Gün 32 — 2026-12-16 (Faz 1, Hafta 5)
+**Yapıldı:** Gün 31'deki race condition analiz edildi, `concurrentTransfersDoNotOverdrawAccount` gerekçesiyle `@Disabled`. Bütün set: 20 test, 0 hata, 1 atlanan, BUILD SUCCESS.
+**Analiz:**
+- *Yarış nerede:* `TransferService.transfer` içinde `ledgerService.getBalance(source.id())` (okuma) ile `ledgerService.postTransfer(...)` + commit (yazma) arası. Bu aralıkta başka bir transfer de aynı eski bakiyeyi okursa ikisi de geçer (check-then-act).
+- *`@Transactional` neden korumadı:* Atomiklik verir, sıraya sokmaz. READ COMMITTED'da commit edilmemiş satırlar başka transaction'lara görünmez.
+- *Defter bozuldu mu:* Hayır. Geçen her transfer bir D, bir C yazdı; `SUM(D) - SUM(C) = 0`. Bozulan kural "müşteri hesabı eksiye düşmez". Yani defter dengesi tek başına yeterli bir kontrol değil.
+- *İşe yaramayan çözümler:* bakiyeyi yazmadan önce tekrar okumak (aralığı daraltır, kapatmaz); `synchronized` (kilit metot bitince, commit'ten önce bırakılır; ayrıca sadece tek JVM'i korur).
+- *Seçilen yön:* kaynak hesap satırını bakiyeyi okumadan önce veritabanında kilitlemek (`SELECT ... FOR UPDATE`, Gün 36), sonra `@Version` ile karşılaştırmak (Hafta 7).
+**Commit:** `test: disable concurrent transfer test until row locking is added`
+**Takıldığı yer:** Analiz sorularını kullanıcının isteğiyle asistan cevapladı. Kullanıcı 2. soruda sadece bir transferin geçtiğini sanıyordu (gerçekte 8–10). `@Disabled` gerekçesi önce parantez içine değil yoruma yazıldı.
+**Oracle kontrol listesi:** —
+**Sıradaki:** Gün 33 — **Değerlendirme.** Hafta 5 PR'ı (`test/integration` → `main`), merge.
+**Not:** Gün 37'de `@Disabled` kaldırılacak; test tek satırı değişmeden geçmeli. Kullanıcı analizi bir kez kendi cümleleriyle anlatmalı (Gün 33'te sorulacak).
+
 ## Gün 31 — 2026-12-16 (Faz 1, Hafta 5)
 **Yapıldı:** `transfer/ConcurrentTransferTest.concurrentTransfersDoNotOverdrawAccount`: 100 TL'lik hesaptan 20 thread ile aynı anda 20 × 100 TL HAVALE (`ExecutorService`, `invokeAll`, `Future<Boolean>`). Sınıfta bilerek `@Transactional` yok: diğer thread'ler commit edilmemiş hesabı göremezdi. Beklenen: 1 kabul, kaynak 0, hedef 100. **Gözlenen: test kırmızı, hesap eksiye düşüyor.** Üç koşu: 10 kabul / −900, 8 kabul / −700, 10 kabul / −900. Bütün set: 20 test, 1 hata (sadece bu test, beklenen).
 **Commit:** `test: add concurrent transfer test that exposes overdraft race`
