@@ -1,5 +1,22 @@
 # İlerleme Kaydı
 
+## Gün 36 — 2026-12-17 (Faz 1, Hafta 6)
+**Yapıldı:** `feature/locking` branch'i. Pesimistik kilit: `AccountRepository.lockById` (native `SELECT account_id ... FOR UPDATE`, `Optional<Long>`), `AccountService.lockAccount` (`Propagation.MANDATORY`), `TransferService.transfer` kaynak hesabı idempotency kontrolünden ve bakiye okumasından önce kilitliyor. INTERNAL kaynak (Kasa) kilitlenmiyor. Bütün set: 20 test, 0 hata, 1 atlanan.
+**Commit:** `feat: lock source account row before checking balance`
+**Takıldığı yer:** `fromInternal`'ın nereye taşınacağı (değişken tanımından önce kullanılamaz). `lockById` önce `Optional<Account>` yazıldı → `Optional<Long>` (dönüş tipini SELECT listesi belirler; Gün 25'te de olmuştu). Kilidin idempotency'den önce olma nedenini asistan açıkladı.
+**Oracle kontrol listesi:** D1 ✔
+**Sıradaki:** Gün 37 — `ConcurrentTransferTest`'ten `@Disabled`'ı kaldır; test değişmeden geçmeli.
+**Not:** Kilidin race condition'ı kapattığı henüz testle kanıtlanmadı (Gün 37). Kasa kilitlenmediği için aynı key ile eşzamanlı iki NAKIT isteğinde çift kaydı sadece `idempotency_key` UNIQUE kısıtı engeller; ikinci istek ilk sonucu değil hata alır.
+
+## Gün 35 — 2026-12-17 (Faz 1, Hafta 6) — AŞAMA T BİTTİ
+**Yapıldı:** CI log'unda 20 testin koştuğu ve Oracle konteynerinin runner'da açıldığı kullanıcı tarafından doğrulandı. README'ye `main`'i gösteren CI rozeti eklendi. PR #6 (`ci/github-actions` → `main`) → merge commit `d439bc0`, branch silindi.
+**Aşama T bitti kriteri:** `mvn verify` gerçek Oracle'a karşı yeşil ✔, her push'ta testler GitHub'da koşuyor ✔.
+**Commit:** `docs: add CI status badge to README`
+**Takıldığı yer:** —
+**Oracle kontrol listesi:** —
+**Sıradaki:** Gün 36 — `feature/locking` branch'i. `SELECT ... FOR UPDATE` ile kaynak hesabı kilitle **[Oracle D1]**.
+**Not:** PR, pull_request koşusu bitmeden merge edildi (aynı commit'in push koşusu yeşildi). Bundan sonra merge'den önce bütün check'ler beklenecek.
+
 ## Gün 34 — 2026-12-17 (Faz 1, Hafta 6)
 **Yapıldı:** `ci/github-actions` branch'i, `.github/workflows/ci.yml`: her branch'te push, her PR ve elle başlatmada `ubuntu-latest` üzerinde Java 21 (temurin, Maven cache) ile `./mvnw --batch-mode verify`. `permissions: contents: read`, 20 dk timeout. İlk koşu yeşil, toplam ~1,5 dk. Secret tanımlanmadı: veritabanını Testcontainers açıyor, bağlantı bilgisi `@ServiceConnection`'dan geliyor.
 **Commit:** `ci: run maven verify on every push and pull request`

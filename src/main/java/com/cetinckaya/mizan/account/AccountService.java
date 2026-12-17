@@ -1,6 +1,7 @@
 package com.cetinckaya.mizan.account;
 
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
@@ -70,5 +71,14 @@ public class AccountService {
                 account.getStatus(),
                 account.getOpenedAt()
         );
+    }
+
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void lockedAccount(Long accountId) {
+        Optional<Long> account = accountRepository.lockById(accountId);
+
+        if (account.isEmpty()) {
+            throw new IllegalStateException("Account not found: " +accountId);
+        }
     }
 }

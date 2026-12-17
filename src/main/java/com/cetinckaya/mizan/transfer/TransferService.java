@@ -52,6 +52,12 @@ public class TransferService {
         AccountResponse source = accountService.getByIban(transferRequest.sourceIban());
         AccountResponse target = accountService.getByIban(transferRequest.targetIban());
 
+        boolean fromInternal = source.accountType() == AccountType.INTERNAL;
+
+        if (source.accountType() != AccountType.INTERNAL) {
+            accountService.lockedAccount(source.id());
+        }
+
 
         Optional<RecordedTransfer> existing = ledgerService.findByIdempotencyKey(transferRequest.idempotencyKey());
 
@@ -94,8 +100,6 @@ public class TransferService {
         if (source.currency() != target.currency()) {
             throw new IllegalArgumentException("Currency mismatch: source " + source.currency() + ", target " + target.currency());
         }
-
-        boolean fromInternal = source.accountType() == AccountType.INTERNAL;
 
         if (transferRequest.transferType() == TransferType.NAKIT && !fromInternal) {
             throw new IllegalArgumentException("NAKIT is only allowed from an internal account");
