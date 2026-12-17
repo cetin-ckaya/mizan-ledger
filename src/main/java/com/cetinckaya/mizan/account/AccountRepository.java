@@ -18,7 +18,7 @@ public interface AccountRepository extends JpaRepository<Account, Long> {
             @Param("transferType") String transferType
     );
 
-    //kilitlenecek hesabın id sini bulmamızı sağlar
+    //hesabın satırını transaction bitene kadar kilitler
     @Query(value = "SELECT account_id FROM account WHERE account_id = :accountId FOR UPDATE", nativeQuery = true)
     Optional<Long> lockById(
             @Param("accountId") Long accountId

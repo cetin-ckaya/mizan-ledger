@@ -74,10 +74,10 @@ public class AccountService {
     }
 
     @Transactional(propagation = Propagation.MANDATORY)
-    public void lockedAccount(Long accountId) {
-        Optional<Long> account = accountRepository.lockById(accountId);
+    public void lockAccount(Long accountId) {
+        Optional<Long> lockedId = accountRepository.lockById(accountId);
 
-        if (account.isEmpty()) {
+        if (lockedId.isEmpty()) {
             throw new IllegalStateException("Account not found: " +accountId);
         }
     }

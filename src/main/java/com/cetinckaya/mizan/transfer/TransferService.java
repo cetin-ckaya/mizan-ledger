@@ -54,8 +54,8 @@ public class TransferService {
 
         boolean fromInternal = source.accountType() == AccountType.INTERNAL;
 
-        if (source.accountType() != AccountType.INTERNAL) {
-            accountService.lockedAccount(source.id());
+        if (!fromInternal) {
+            accountService.lockAccount(source.id());
         }
 
 
