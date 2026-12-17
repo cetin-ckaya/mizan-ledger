@@ -1,5 +1,13 @@
 # İlerleme Kaydı
 
+## Gün 34 — 2026-12-17 (Faz 1, Hafta 6)
+**Yapıldı:** `ci/github-actions` branch'i, `.github/workflows/ci.yml`: her branch'te push, her PR ve elle başlatmada `ubuntu-latest` üzerinde Java 21 (temurin, Maven cache) ile `./mvnw --batch-mode verify`. `permissions: contents: read`, 20 dk timeout. İlk koşu yeşil, toplam ~1,5 dk. Secret tanımlanmadı: veritabanını Testcontainers açıyor, bağlantı bilgisi `@ServiceConnection`'dan geliyor.
+**Commit:** `ci: run maven verify on every push and pull request`
+**Takıldığı yer:** `on.push.branches` filtresinin kaldırılması (asistan yaptı, açıkladı). Testcontainers'ın CI'da neden yeterli olduğunu kullanıcı doğru açıkladı.
+**Oracle kontrol listesi:** —
+**Sıradaki:** Gün 35 — CI log'unda Testcontainers'ı doğrula, README'ye rozet, PR ve merge **→ AŞAMA T BİTTİ**.
+**Not:** PR açıkken push atılınca CI iki kez koşar (push + pull_request); bilinçli kabul edildi.
+
 ## Gün 33 — 2026-12-16 (Faz 1, Hafta 5 değerlendirme)
 **Yapıldı:** PR #5 (`test/integration` → `main`; açıklamayı asistan yazdı) → merge commit `3fab0f8`, branch GitHub'da ve yerelde silindi. `@Disabled` gerekçesi PR'dan önce İngilizce ve açılma koşuluyla düzeltildi (`4342a5a`).
 **Commit:** `Merge pull request #5 from cetin-ckaya/test/integration` (bu kayıt `ci/github-actions`'ın ilk commit'ine girecek)
