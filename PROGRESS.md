@@ -1,5 +1,14 @@
 # İlerleme Kaydı
 
+## Gün 33 — 2026-12-16 (Faz 1, Hafta 5 değerlendirme)
+**Yapıldı:** PR #5 (`test/integration` → `main`; açıklamayı asistan yazdı) → merge commit `3fab0f8`, branch GitHub'da ve yerelde silindi. `@Disabled` gerekçesi PR'dan önce İngilizce ve açılma koşuluyla düzeltildi (`4342a5a`).
+**Commit:** `Merge pull request #5 from cetin-ckaya/test/integration` (bu kayıt `ci/github-actions`'ın ilk commit'ine girecek)
+**Hafta 5 değerlendirmesi:** Planlanan her şey (Gün 27–32) bitti, sarkan madde yok. Aşama 1 bitti, testler Testcontainers ile gerçek Oracle'a karşı koşuyor (20 test, 1 atlanan). Race condition testle gösterildi ve analiz edildi. Tekrar eden hatalar: yanlış IntelliJ import/sınıf seçimi, testlerde kontrollerin ilk turda eksik kalması. Kullanıcı artık iskelet olmadan, görev listesiyle yazıyor.
+**Takıldığı yer:** Haftanın sorusunda olması gereken davranış anlatıldı, −900'ün nedeni anlaşılmamıştı. Banka gişesi benzetmesinden sonra kontrol sorusu doğru cevaplandı: 250 TL'den 5 × 100 → kilitsiz 5 geçer / −250, kilitli 2 geçer / 50.
+**Oracle kontrol listesi:** A1–A5 ✔, B1 ✔, B2 ✔, B3 (O) ✔, E4 ✔
+**Sıradaki:** Gün 34 — `ci/github-actions` branch'i. GitHub Actions workflow'u: `mvn verify`.
+**Not:** Gün 36'da kilidi anlatırken aynı gişe benzetmesine dön.
+
 ## Gün 32 — 2026-12-16 (Faz 1, Hafta 5)
 **Yapıldı:** Gün 31'deki race condition analiz edildi, `concurrentTransfersDoNotOverdrawAccount` gerekçesiyle `@Disabled`. Bütün set: 20 test, 0 hata, 1 atlanan, BUILD SUCCESS.
 **Analiz:**
