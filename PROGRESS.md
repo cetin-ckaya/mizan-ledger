@@ -1,5 +1,13 @@
 # İlerleme Kaydı
 
+## Gün 37 — 2026-12-18 (Faz 1, Hafta 6)
+**Yapıldı:** Gün 36'nın isim düzeltmeleri ayrı commit (`lockAccount`, `lockedId`, `if (!fromInternal)`, yorum). `ConcurrentTransferTest.concurrentTransfersDoNotOverdrawAccount`'tan `@Disabled` kaldırıldı, test içeriği değişmedi: kilitsiz 10/8/10 kabul (−900/−700/−900) → kilitle her koşuda **1 kabul, bakiye 0** (üst üste 4 koşu). Yeni test `concurrentRetriesWithSameKeyCreateOneTransfer`: 100 TL'lik hesaptan aynı key ile aynı anda 20 istek; hepsi başarılı cevap alıyor, `Set<Long>` ile toplanan `entryId`'ler tek, bakiyeler 0/100. Gün 36'daki "kilit idempotency kontrolünden önce" kararı testle kanıtlandı. Bütün set: 21 test, 0 hata, 0 atlanan.
+**Commit:** `refactor: rename lockedAccount to lockAccount and reuse fromInternal`, `test: enable concurrent transfer test and cover concurrent retries with the same key`
+**Takıldığı yer:** `Callable<Long>` (işin dönüş tipi) ve cevaptan `entryId()` almak. İlk denemede key yerine yine rastgele UUID kullanıldı, `Set` oluşturulmadı (`new HashSet<>()`), `entryIds.add(tasks)` (liste yerine `result.get()`). Kontrol satırlarını kullanıcının isteğiyle asistan yazdı.
+**Oracle kontrol listesi:** —
+**Sıradaki:** Gün 38 — İki SQLcl oturumu aç, kilit beklemeyi gözle **[Oracle D2]**.
+**Not:** Bir oturumda Docker kapalıyken testler çalıştırılamadı; Testcontainers için Docker Desktop açık olmalı.
+
 ## Gün 36 — 2026-12-17 (Faz 1, Hafta 6)
 **Yapıldı:** `feature/locking` branch'i. Pesimistik kilit: `AccountRepository.lockById` (native `SELECT account_id ... FOR UPDATE`, `Optional<Long>`), `AccountService.lockAccount` (`Propagation.MANDATORY`), `TransferService.transfer` kaynak hesabı idempotency kontrolünden ve bakiye okumasından önce kilitliyor. INTERNAL kaynak (Kasa) kilitlenmiyor. Bütün set: 20 test, 0 hata, 1 atlanan.
 **Commit:** `feat: lock source account row before checking balance`

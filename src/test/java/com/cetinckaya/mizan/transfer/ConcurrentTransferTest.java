@@ -8,16 +8,13 @@ import com.cetinckaya.mizan.account.CreateAccountRequest;
 import com.cetinckaya.mizan.common.Currency;
 import com.cetinckaya.mizan.ledger.LedgerService;
 import com.cetinckaya.mizan.ledger.TransferType;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 
 import java.math.BigDecimal;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.UUID;
+import java.util.*;
 import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -63,7 +60,6 @@ public class ConcurrentTransferTest {
 
     //paralel şekilde 20 transfer gerçekliştiirnce ne oluyor testi
     @Test
-    @Disabled("Known race condition: account can be overdrawn. Enable when row locking is added")
     void concurrentTransfersDoNotOverdrawAccount() throws Exception{
         AccountResponse source = openAccountWithBalance("TRCONCURRENT1", new BigDecimal("100"));
         AccountResponse target =  openAccountWithBalance("TRCONCURRENT2", new BigDecimal("0"));
@@ -106,6 +102,47 @@ public class ConcurrentTransferTest {
                 assertEquals(1,accepted);
                 assertEquals(0,ledgerService.getBalance(source.id()).compareTo(new BigDecimal("0")));
                 assertEquals(0,ledgerService.getBalance(target.id()).compareTo(new BigDecimal("100")));
+        }
+
+    }
+
+    @Test
+    void concurrentRetriesWithSameKeyCreateOneTransfer() throws Exception{
+        AccountResponse source = openAccountWithBalance("TRCONCURRENT3", new BigDecimal("100"));
+        AccountResponse target = openAccountWithBalance("TRCONCURRENT4", new BigDecimal("0"));
+
+        String key =  UUID.randomUUID().toString();
+
+        List<Callable<Long>>  tasks = new ArrayList<>();
+        for (int i = 0; i < THREAD_COUNT; i++) {
+            tasks.add( () -> {
+                //transfer() işlemi bize transferresponse döndürür ve bu response da entryid ve amount'a ulaşabiliriz.
+                TransferResponse transfer = transferService.transfer(new TransferRequest(
+                        source.iban(),
+                        target.iban(),
+                        new BigDecimal("100"),
+                        TransferType.HAVALE,
+                        null,
+                        key
+                ));
+                return transfer.entryId();
+            });
+        }
+        try(ExecutorService executorService = Executors.newFixedThreadPool(THREAD_COUNT)) {
+            List<Future<Long>> results = executorService.invokeAll(tasks);
+
+            Set<Long> entryIds =  new HashSet<>();
+
+            for (Future<Long> result : results) {
+                entryIds.add(result.get());
+            }
+
+            //20 cevabın hepsi aynı fişi göstermeli: Set tekrarları atar, geriye tek numara kalır
+            assertEquals(1, entryIds.size());
+            //para sadece bir kez çıktı (100 - 100 = 0) ve bir kez girdi
+            assertEquals(0, ledgerService.getBalance(source.id()).compareTo(new BigDecimal("0")));
+            assertEquals(0, ledgerService.getBalance(target.id()).compareTo(new BigDecimal("100")));
+
         }
 
     }
